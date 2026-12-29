@@ -1,0 +1,216 @@
+import { Column, ForEach, Row, Space, state, textFieldController, type UI } from 'rapp'
+import { session as s, phases } from './session.ts'
+import { roster, shortName } from './search.ts'
+import { DraftBoard, parseGear } from './draft.ts'
+import { validate, type Custom } from './personal.ts'
+import { button, card, danger, full, gold, grid, headerChip, ink, input, line, mint, muted, panel, ratio, sea, soft, text, white } from './palette.ts'
+
+export class BuildEditor {
+  private readonly base:Custom
+  private readonly layout:DraftBoard
+  private readonly title=state('')
+  private readonly traits=state('')
+  private readonly unit=state('')
+  private readonly gear=[state(''),state(''),state('')]
+  private readonly notes=phases.map(()=>state(''))
+  private readonly alert=state('')
+  private readonly fieldError=state('')
+  private readonly refresh=state([0])
+  private readonly chooser=state([0])
+  private readonly frame=state([0])
+  private readonly completed:()=>void
+  private readonly top:()=>void
+  private readonly initial:string
+  private entry=textFieldController()
+  private serial=0
+  private page=0
+  private tab=0
+  private small=false
+  private guard=''
+  private entries:string[]
+
+  constructor(g:Custom,completed:()=>void,top:()=>void) {
+    this.base=g
+    this.layout=new DraftBoard(g)
+    this.title.set(g.name)
+    this.traits.set(g.traits)
+    g.gear.forEach(([hero,items],i)=>this.gear[i].set(hero+' '+items))
+    ;[g.when,...g.stages,g.tip].forEach((v,i)=>this.notes[i].set(v))
+    this.completed=completed
+    this.top=top
+    this.entries=[...new Set([...s.all.slice(0,12).flatMap(x=>x.gear.map(p=>p[0])),...roster])]
+    this.initial=this.signature()
+  }
+  private signature() {
+    return JSON.stringify([this.title.get(),this.layout.board,this.gear.map(v=>v.get()),this.traits.get(),this.notes.map(v=>v.get()),this.unit.get()])
+  }
+  private update() {
+    this.frame.set([++this.serial])
+    this.top()
+  }
+  back() {
+    if (this.guard) { this.guard=''; this.update() }
+    else if (this.initial!==this.signature()) { this.guard='cancel'; this.update() }
+    else this.completed()
+  }
+  private go(i:number) { this.tab=i; this.alert.set(''); this.update() }
+  private save() {
+    const clean=(v:string)=>v.trim().replace(/[\r\n\t]+/g,' ')
+    const notes=this.notes.map(v=>clean(v.get()))
+    try {
+      if (this.unit.get().trim()) {
+        if (this.tab!==0) this.go(0)
+        throw Error('还有英雄名没放入棋盘，请点放置或清空输入')
+      }
+      const g:Custom={
+        id:this.base.id,
+        name:clean(this.title.get()),
+        traits:clean(this.traits.get()),
+        gameCode:this.base.gameCode,
+        board:this.layout.board.slice().sort((a,b)=>a[0]-b[0]),
+        gear:parseGear(this.gear.map(v=>v.get())),
+        when:notes[0],stages:[notes[1],notes[2],notes[3]],tip:notes[4],
+      }
+      validate(g)
+      s.save(g)
+      this.completed()
+    } catch(e) {
+      this.alert.set(e instanceof Error?e.message:'保存失败，请检查输入')
+      this.top()
+    }
+  }
+  private gridChange() {
+    this.fieldError.set('')
+    this.refresh.set([++this.serial])
+    this.chooser.set([++this.serial])
+  }
+  private clearGear(unit:string) {
+    if (!unit || this.layout.board.some(x=>x[1]===unit)) return
+    for (const field of this.gear) {
+      const name=field.get().trim().split(/[\s+，,、；;:：/]+/)[0]
+      if (shortName(name)===unit) field.set('')
+    }
+  }
+  private put(value:string) {
+    try {
+      this.clearGear(this.layout.put(value))
+      this.unit.set('')
+      void this.entry.blur().catch(()=>{})
+      this.gridChange()
+    } catch (e) {
+      this.fieldError.set(e instanceof Error?e.message:'请检查英雄名')
+    }
+  }
+  private board() {
+    const b=this.layout
+    const hero=b.unit
+    const pos=b.selected
+    const hint=pos<0?b.board.length+' / 12 人   ·   点棋子再点另一格可调位':
+      (Math.floor(pos/7)+1)+' 排 '+(pos%7+1)+' 列   ·   '+(hero||'空位')
+    return Column({},[
+      grid({board:b.board,gear:[]},this.small,false,pos,i=>{b.tap(i);this.gridChange()}),Space(4),
+      Row({align:'center',justify:'between'},[
+        line(hint,13,muted,ratio(hero?.66:1)),
+        hero?button('移除',()=>{ this.clearGear(b.remove());this.gridChange() },ratio(.3),panel,danger,36,14):Space(0),
+      ]).style({width:full,height:38}),
+    ]).style({width:full,background:card,padding:9,borderRadius:16})
+  }
+  private rosterRow(from:number) {
+    return Row({justify:'between'},[
+      ForEach(this.entries.slice(from,from+5),name=>{
+        const placed=this.layout.board.some(x=>x[1]===name)
+        return button(name,()=>this.put(name),ratio(.187),placed?sea:card,placed?mint:soft,39,this.small?12:14)
+      },v=>v),
+    ]).style({width:full,height:45})
+  }
+  private rosterPicker() {
+    const pages=Math.ceil(this.entries.length/15)
+    const turn=(by:number)=>{
+      this.page=(this.page+pages+by)%pages
+      this.chooser.set([++this.serial])
+    }
+    const i=this.page*15
+    return Column({},[
+      Row({align:'center',justify:'between'},[
+        line('选英雄    '+(this.page+1)+' / '+pages,15,white,ratio(.46)),
+        button('上页',()=>turn(-1),ratio(.24),panel,muted,37,14),
+        button('下页',()=>turn(1),ratio(.24),panel,soft,37,14),
+      ]).style({width:full}),Space(10),
+      this.rosterRow(i),this.rosterRow(i+5),this.rosterRow(i+10),
+      Space(8),text('不选格会参考预装站位自动放置。选中有人的格子再添加会替换英雄，同时清除原英雄的装备。',13,muted),
+    ]).style({width:full})
+  }
+  private placement() {
+    this.entry=textFieldController()
+    const add=()=>this.put(this.unit.get())
+    return Column({},[
+      input(this.title,'阵容名，最多 10 字',10),Space(12),
+      ForEach(this.refresh,()=>this.board(),v=>v),
+      Space(12),
+      Row({justify:'between',align:'center'},[
+        input(this.unit,'可用空格批量输入英雄简称',80,1,this.entry,add,ratio(.76)),
+        button('放置',add,ratio(.22),sea,mint,48),
+      ]).style({width:full}),
+      Space(6),text(this.fieldError,14,danger),
+      ForEach(this.chooser,()=>this.rosterPicker(),v=>v),
+    ]).style({width:full})
+  }
+  private equipment() {
+    return Column({},[
+      text('核心羁绊',17),Space(8),input(this.traits,'如 6护卫 2古典乐',16),Space(20),
+      text('装备与主力',17),Space(6),
+      text('每行先写英雄名，再用空格分隔装备。第一行英雄会在眼镜上高亮。',14,muted),Space(12),
+      input(this.gear[0],'狗头 泰坦 饮血 泰坦',24),Space(10),
+      input(this.gear[1],'第二名英雄与装备',24),Space(10),
+      input(this.gear[2],'第三名英雄与装备',24),Space(12),
+      text('已上场   '+(this.layout.board.map(t=>t[1]).join('  ')||'暂无英雄'),14,mint),
+    ]).style({width:full})
+  }
+  private strategy() {
+    return Column({},[
+      text('以下选填，每段至多 38 字，方便在眼镜上一屏看完。',14,muted),Space(14),
+      ForEach(phases,(name,i)=>Column({},[
+        line(name,16,white),Space(8),input(this.notes[i],['什么情况下玩','开局留牌与升级','何时搜牌和追星','高费替换与变阵','对位和其他提醒'][i],38,2),
+        Space(14),
+      ]).style({width:full}),v=>v),
+    ]).style({width:full})
+  }
+  private confirm() {
+    const del=this.guard==='delete'
+    return Column({},[
+      text(del?'删除「'+this.base.name+'」？':'放弃这次编辑？',22),Space(12),
+      text(del?'将移除本机上的这套自建阵容、收藏和关联编号。':'本次未保存的调整将丢失。',15,muted),Space(20),
+      button('继续编辑',()=>this.back()),Space(12),
+      button(del?'确认删除':'放弃修改',()=>{ if (del) s.remove(this.base.id);this.completed() },full,card,danger),
+    ]).style({width:full})
+  }
+  private content():UI {
+    if (this.guard) return this.confirm()
+    const editing=this.base.id<0
+    return Column({},[
+      Row({align:'center',justify:'between'},[
+        button('取消',()=>this.back(),ratio(.21),card,soft),
+        line(editing?'编辑阵容':'新建阵容',18,white,ratio(.40),'center'),
+        button('保存选用',()=>this.save(),ratio(.34),gold,ink),
+      ]).style({width:full}),
+      Space(12),
+      Row({justify:'between'},[
+        headerChip('站位',this.tab===0,()=>this.go(0),ratio(.32)),
+        headerChip('装备',this.tab===1,()=>this.go(1),ratio(.32)),
+        headerChip('运营',this.tab===2,()=>this.go(2),ratio(.32)),
+      ]).style({width:full}),
+      Space(6),text(this.alert,14,danger),Space(6),
+      this.tab===0?this.placement():this.tab===1?this.equipment():this.strategy(),
+      Space(16),
+      this.tab<2?button(this.tab===0?'继续填装备':'继续填运营',()=>this.go(this.tab+1),full,sea,mint):
+        button('保存并选用',()=>this.save(),full,gold,ink),
+      Space(12),
+      editing?button('删除自建阵容',()=>{this.guard='delete';this.update()},full,card,danger):Space(0),
+      Space(90),
+    ]).style({width:full})
+  }
+  render(small:boolean):UI {
+    this.small=small
+    return Column({},[ForEach(this.frame,()=>this.content(),v=>v)]).style({width:full})
+  }
+}
