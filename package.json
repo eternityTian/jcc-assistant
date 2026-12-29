@@ -1,0 +1,28 @@
+{
+  "name": "com.ettiancoder.rayneo.jccassistant",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": "^22.18.0 || >=24.11.0"
+  },
+  "scripts": {
+    "resources": "rapp resources",
+    "lint": "rapp lint",
+    "check": "rapp check",
+    "build": "rapp build",
+    "build:release": "rapp build --mode release",
+    "dev": "bash tools/local.sh dev",
+    "phone": "bash tools/local.sh phone",
+    "glasses": "node tools/glasses.mjs",
+    "lab": "bash tools/local.sh lab",
+    "pair": "bash tools/local.sh pair",
+    "pair:display": "bash tools/local.sh display",
+    "invite": "bash tools/local.sh invite",
+    "smoke": "node tools/smoke.mjs",
+    "validate": "rapp check && rapp lint && tsc --noEmit && rapp build && rapp verify build/jcc-assistant.rpk",
+    "test": "node --test tests/*.test.mjs"
+  },
+  "devDependencies": {
+    "@rayneo/rapp-pack": "1.0.0"
+  }
+}
