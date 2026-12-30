@@ -96,6 +96,8 @@ try {
   assert(!(await app.read()).text.includes('手动补录'),'更改输入应撤销上一次的预览')
   await app.click('解析')
   await phone(kayle.name)
+  await app.click('对照整理版攻略')
+  await phone('切回原文配图')
   await app.click('打开阵容')
   checkBoard(await glasses(kayle.name),kayle)
   await selectGuide(app,original)

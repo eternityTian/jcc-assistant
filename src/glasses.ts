@@ -47,7 +47,7 @@ function rank(g:Guide,row:number,mirror:boolean) {
   ]).style({width:W,height:32})
 }
 function board(g:Guide) {
-  const tag=(s.mirror?'镜像  ':'')+g.board.length+'人  '+g.traits
+  const tag=(s.mirror?'镜像  ':'')+g.board.length+(s.showingDiagram?'格  原文配图':'人  '+g.traits)
   return Column({},[
     heading(g.name,brief(tag,19)),
     Space(2),
@@ -68,16 +68,19 @@ function loadout(g:Guide,i:number,type:Loadout) {
   ]).style({width:W,height:42})
 }
 function equip(g:Guide,type:Loadout) {
+  const paged=type==='gear' && s.gearPages>1
+  const start=paged ? s.gearPage*3 : 0
+  const title=paged ? '装备  '+(s.gearPage+1)+' / '+s.gearPages : '核心装备'
   return Column({},[
-    heading(g.name,type==='gear'?'核心装备':type==='relic'?'神器备选':'转职备选'),
-    (type!=='gear'||g.gear.length>0) ? Column({},[loadout(g,0,type),loadout(g,1,type),loadout(g,2,type)]) :
+    heading(g.name,type==='gear'?title:type==='relic'?'神器备选':'转职备选'),
+    (type!=='gear'||g.gear.length>0) ? Column({},[loadout(g,start,type),loadout(g,start+1,type),loadout(g,start+2,type)]) :
       label('未记录装备，可在手机上补充',W,100,23),
   ]).style({width:W,height:164})
 }
 function plan(g:Guide) {
   const lines=wrapPlan(phaseText(g,s.phase))
   return Column({},[
-    heading(g.name,'运营  '+(s.phase+1)+' / 5'),
+    heading(g.name,(s.showingDiagram?'整理版运营  ':'运营  ')+(s.phase+1)+' / 5'),
     Space(4),
     label(phases[s.phase],W,34,23,green),
     Space(6),
@@ -181,6 +184,7 @@ function actions():Action[] {
   if (s.page==='compare') return [home,['候选',()=>s.show('list')],['上一套',()=>s.turn(-1)],
     ['下一套',()=>s.turn(1)],['选用',()=>{if (s.preview) s.pick(s.preview)}],mic]
   if (s.page==='plan') return [home,['上段',()=>s.turn(-1)],['下段',()=>s.turn(1)],gear,pivot,mic]
+  if (s.page==='gear' && s.gearPages>1) return [home,back,next,['速览',()=>s.glance(s.gearPage*3)],guide,mic]
   if (s.page==='gear'||s.page==='relic'||s.page==='emblem') {
     const modes=available(s.current.id)
     const next=modes[(modes.indexOf(s.page)+1)%modes.length]
@@ -235,11 +239,11 @@ export class GlassesScene extends UIScene {
       Row({align:'center',justify:'center'},[
         ForEach(this.frame,()=>{
           const kit=s.current.gear[s.slot]
-          if (!kit) return label(s.current.name+'  ·  '+s.current.board.length+'人',326,34,21,dim)
+          if (!kit) return label(s.current.name+'  ·  '+s.current.board.length+(s.showingDiagram?'格':'人'),326,34,21,dim)
           const items=kit[0]+'   '+kit[1].trim().split(/\s+/).join('  ')
           return Row({align:'center'},[
-            label((s.slot+1)+'/'+s.current.gear.length,40,34,18,green),
-            label(items,286,34,fit(items,286,21)),
+            label((s.slot+1)+'/'+s.current.gear.length,50,34,s.current.gear.length>9?16:18,green),
+            label(items,276,34,fit(items,276,21)),
           ]).style({width:326,height:34})
         },n=>n),
       ]).style({width:330,height:36,borderRadius:8,focusable:true,background:{normal:low,focused:focus}})

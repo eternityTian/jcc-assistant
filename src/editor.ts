@@ -2,7 +2,7 @@ import { Column, ForEach, Row, Space, state, textFieldController, type UI } from
 import { session as s, phases } from './session.ts'
 import { roster, shortName } from './search.ts'
 import { DraftBoard, parseGear } from './draft.ts'
-import { validate, type Custom, type Draft } from './personal.ts'
+import { maxCarriers, validate, type Custom, type Draft } from './personal.ts'
 import { button, card, danger, full, gold, grid, headerChip, ink, input, line, mint, muted, panel, ratio, sea, soft, text, white } from './palette.ts'
 
 export class BuildEditor {
@@ -11,7 +11,8 @@ export class BuildEditor {
   private readonly title=state('')
   private readonly traits=state('')
   private readonly unit=state('')
-  private readonly gear=[state(''),state(''),state('')]
+  private readonly gear=Array.from({length:maxCarriers},()=>state(''))
+  private readonly gearRows=state([3])
   private readonly notes=phases.map(()=>state(''))
   private readonly alert=state('')
   private readonly fieldError=state('')
@@ -37,7 +38,9 @@ export class BuildEditor {
     this.layout=new DraftBoard(g)
     this.title.set(g.name)
     this.traits.set(g.traits)
-    g.gear.forEach(([hero,items],i)=>this.gear[i].set(hero+' '+items))
+    const rows=draft?.gear ?? g.gear.map(([hero,items])=>hero+' '+items)
+    rows.forEach((value,i)=>this.gear[i].set(value))
+    this.gearRows.set([Math.max(3,rows.length)])
     const sections=[g.when,...g.stages,g.tip]
     sections.forEach((v,i)=>this.notes[i].set(v))
     this.completed=completed
@@ -50,7 +53,6 @@ export class BuildEditor {
       this.traits.set(draft.traits)
       this.unit.set(draft.unit)
       this.layout.board=draft.board.map(([n,h])=>[n,h])
-      draft.gear.forEach((v,i)=>this.gear[i].set(v))
       draft.notes.forEach((v,i)=>this.notes[i].set(v))
       this.tab=draft.tab
       this.phase=draft.phase
@@ -65,8 +67,8 @@ export class BuildEditor {
   private stash() {
     if (this.initial===this.signature() && !this.restored) return s.stash()
     s.stash({
-      id:this.base.id,gameCode:this.base.gameCode,title:this.title.get(),traits:this.traits.get(),
-      board:this.layout.board,gear:this.gear.map(v=>v.get()),notes:this.notes.map(v=>v.get()),
+      id:this.base.id,gameCode:this.base.gameCode,officialId:this.base.officialId,title:this.title.get(),traits:this.traits.get(),
+      board:this.layout.board,gear:this.gear.slice(0,this.gearRows.get()[0]).map(v=>v.get()),notes:this.notes.map(v=>v.get()),
       unit:this.unit.get(),tab:this.tab,phase:this.phase,
     })
   }
@@ -97,6 +99,7 @@ export class BuildEditor {
         name:clean(this.title.get()),
         traits:clean(this.traits.get()),
         gameCode:this.base.gameCode,
+        officialId:this.base.officialId,
         board:this.layout.board.slice().sort((a,b)=>a[0]-b[0]),
         gear:parseGear(this.gear.map(v=>v.get())),
         when:notes[0],stages:[notes[1],notes[2],notes[3]],tip:notes[4],
@@ -190,11 +193,25 @@ export class BuildEditor {
     return Column({},[
       input(this.traits,'核心羁绊   如 6护卫 2古典乐',16),Space(16),
       text('英雄名和装备以空格分隔，首行为主力。',14,muted),Space(8),
-      input(this.gear[0],'狗头 泰坦 饮血 泰坦',24),Space(10),
-      input(this.gear[1],'第二名英雄与装备',24),Space(10),
-      input(this.gear[2],'第三名英雄与装备',24),Space(12),
+      ForEach(this.gearRows,count=>Column({},[
+        ForEach(this.gear.slice(0,count),(field,i)=>Column({},[
+          Row({justify:'between',align:'center'},[
+            input(field,i?'第 '+(i+1)+' 名英雄与装备':'狗头 泰坦 饮血 泰坦',24,1,undefined,undefined,ratio(.76)),
+            i===0?line('主力',14,gold,ratio(.22),'center'):
+              button('设主力',()=>{
+                const value=field.get()
+                if (!value.trim()) return this.alert.set('请先填入主力的英雄名和装备')
+                this.alert.set('')
+                field.set(this.gear[0].get())
+                this.gear[0].set(value)
+              },ratio(.22),sea,mint,42,14),
+          ]).style({width:full}),Space(10),
+        ]).style({width:full}),(_,i)=>i),
+        count<maxCarriers ? button('添加出装英雄',()=>this.gearRows.set([count+1]),full,sea,mint,40) : Space(0),
+        Space(12),
+      ]).style({width:full}),n=>n),
       text('已上场   '+(this.layout.board.map(t=>t[1]).join('  ')||'暂无英雄'),14,mint),Space(12),
-      text('可只填一行，最多三人。英雄名之后的装备限 15 字。',14,muted),
+      text('装备可留空，每名上场英雄限填一行，装备限 15 字。',14,muted),
     ]).style({width:full})
   }
   private strategy() {

@@ -19,7 +19,9 @@ export class PhoneScene extends UIScene {
   private scroll=scrollController()
   private readonly stack=navigationController({initialRoute:'home'})
   private readonly query=state('')
-  private readonly codes=new CodeDesk((g,name,code)=>this.edit(g,name,code),(g,payload)=>this.accept(g,payload))
+  private readonly codes=new CodeDesk((g,name,code)=>this.edit(g,name,code),(g,payload,picture)=>this.accept(g,payload,picture),()=>{
+    if (this.tab==='codes' && !this.editor && !this.requested) this.scrollTo(150)
+  })
   private readonly picker=new HandPicker(()=>this.closePicker(),(held,pivot)=>{
     this.picking=false
     s.matchHand(held,pivot)
@@ -52,9 +54,10 @@ export class PhoneScene extends UIScene {
       this.refresh()
     }
   }
-  private top() {
-    try { this.scroll.scrollTo(0) } catch { /* A new scene starts at the top. */ }
+  private scrollTo(y:number) {
+    try { this.scroll.scrollTo(y) } catch { /* A new scene starts at the top. */ }
   }
+  private top() { this.scrollTo(0) }
   private sync() {
     if (this.editor || this.requested) return
     if (this.tab==='codes') {
@@ -118,8 +121,9 @@ export class PhoneScene extends UIScene {
     else if (s.page==='compare' && this.tab==='board') s.show('list')
     else this.select('board')
   }
-  private accept(g:Custom,payload?:string) {
-    if (payload) s.openCode(payload)
+  private accept(g:Custom,payload?:string,picture?:boolean) {
+    if (payload) s.openCode(payload,picture)
+    else if (g.id<0) s.pick(g)
     else s.save(g)
     this.codes.clear()
     this.tab='board'
@@ -139,6 +143,7 @@ export class PhoneScene extends UIScene {
     if (!pending) return
     const base=startDraft(s.custom.find(item=>item.id===pending.id))
     base.gameCode=pending.gameCode
+    base.officialId=pending.officialId
     this.launchEditor(base,pending)
   }
   private edit(g?:Custom,title?:string,code?:string) {

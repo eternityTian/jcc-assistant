@@ -1,6 +1,8 @@
 import { Column, Row, Space, Text, ForEach } from 'rapp'
 import { session as s, phaseText, phases } from './session.ts'
 import { citation } from './catalog.ts'
+import { photoSource } from './personal.ts'
+import { dataVersion, published } from './data/public.ts'
 import { available, options, loadoutLabels, type Loadout } from './data/options.ts'
 import { change } from './search.ts'
 import { transfer, carryChange, kitHint } from './transfer.ts'
@@ -78,18 +80,23 @@ export function match(small:boolean,edit:()=>void,openCodes:()=>void,openPicker:
       button(starred?'已收藏':'收藏',()=>s.favorite(),ratio(.27),starred?warm:card,starred?gold:soft,40,14,starred?'star_active':'star'),
     ]).style({width:full}),
     Space(5),
-    line(citation(g),13,muted),
+    s.diagram?Row({align:'center',justify:'between'},[
+      text(s.showingDiagram?photoSource(s.diagram):citation(g),13,muted,ratio(.70)),
+      button(s.showingDiagram?'看整理版':'看原配图',()=>s.toggleDiagram(),ratio(.28),sea,mint,34,13),
+    ]).style({width:full}):line(g.officialId?'本机阵容  ·  来源为腾讯官网掌盟攻略':
+      g.gameCode && published.some(p=>p.code===g.gameCode)?'本机阵容  ·  来源为金铲铲大数据 '+dataVersion:
+      citation(g),13,muted),
     Space(16),
     Column({},[
       Row({align:'center',justify:'between'},[
-        line(g.board.length+' 人   '+(g.traits || '自建阵容'),small?13:14,soft,ratio(.75)),
+        line(g.board.length+(s.showingDiagram?' 格   ':' 人   ')+(g.traits || '自建阵容'),small?13:14,soft,ratio(.75)),
         button(s.mirror?'还原':'镜像',()=>s.toggleMirror(),ratio(.245),s.mirror?sea:card,mint,34,14,'mirror'),
       ]).style({width:full}),
       Space(5),grid(preview,small,s.mirror),Space(8),
       Row({justify:'between',align:'center'},[
         line('上方为敌方',12,muted,ratio(.28)),
         line(g.gear.length?(quick?'高亮  ':'主力  ')+preview.gear[0][0]:'',13,gold,ratio(.32),'end'),
-        line(g.gear.length>1?'带装  '+preview.gear.slice(1).map(t=>t[0]).join('、'):'',13,mint,ratio(.4),'end'),
+        line(g.gear.length>3?'共 '+g.gear.length+' 人带装':g.gear.length>1?'带装  '+preview.gear.slice(1).map(t=>t[0]).join('、'):'',13,mint,ratio(.4),'end'),
       ]).style({width:full}),
     ]).style({width:full,background:card,borderRadius:20,padding:{left:11,right:11,top:8,bottom:13}}),
     Space(16),
@@ -108,7 +115,7 @@ export function match(small:boolean,edit:()=>void,openCodes:()=>void,openPicker:
     ]).style({width:full}),
     Space(18),
     items(g,mode),
-    Space(18),section('运营思路','点段落投到眼镜'),
+    Space(18),section(s.showingDiagram?'整理版运营参考':'运营思路','点段落投到眼镜'),
     Column({},[
       ForEach(phases,(_,i)=>stage(i),v=>v),
     ]).style({width:full}),

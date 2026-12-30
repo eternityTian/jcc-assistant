@@ -2,7 +2,8 @@ import type { SpeechRecognition } from 'rapp'
 import type { Guide } from './model.ts'
 import { guides, featured } from './catalog.ts'
 import { search, pivots, tokens, suggestedMode, type Match } from './search.ts'
-import { readProfile, validate, maxCustom, decode, gameShare, type Custom, type Draft } from './personal.ts'
+import { readProfile, validate, maxCustom, decode, gameShare, official, pictured, type Custom, type Draft } from './personal.ts'
+import { diagrams } from './data/diagrams.ts'
 import { listen, type Mic, type Recording } from './voice.ts'
 import { available, type Loadout } from './data/options.ts'
 import { cleanHand, handMatches, handMode } from './hand.ts'
@@ -36,6 +37,8 @@ export class Session {
   slot=0
   mirror=false
   phase=0
+  gearPage=0
+  get gearPages() { return Math.max(1,Math.ceil(this.current.gear.length/3)) }
   filter:Filter='推荐'
   query=''
   hand:string[]=[]
@@ -44,7 +47,12 @@ export class Session {
   private list:Match[]=[]
   private resultPage:Page='board'
   private resultPhase=0
-  get current(): Custom { return this.all.find(g=>g.id===this.data.active) ?? guides[0] }
+  get diagram() { return diagrams[this.data.variants?.[this.data.active]??''] }
+  get showingDiagram() { return !!this.data.showDiagram && !!this.diagram }
+  get current(): Custom {
+    const base=this.all.find(g=>g.id===this.data.active) ?? guides[0]
+    return this.showingDiagram?pictured(base,this.diagram):base
+  }
   get all(): Custom[] { return [...this.data.custom,...guides] }
   get custom() { return this.data.custom }
   get share() { return gameShare(this.current,this.data.variants?.[this.current.id]) }
@@ -119,25 +127,34 @@ export class Session {
     const pool=filter==='自建'?this.custom:ids?ids.flatMap(id=>this.all.filter(g=>g.id===id)):this.all
     return q.trim() ? search(q,pool) : pool.map(guide=>({guide,score:0,hits:[],reason:guide.traits}))
   }
-  pick(g:Guide,page:Page='board',phase=0) {
+  pick(g:Guide,page:Page='board',phase=0,withDiagram=false) {
     this.resetVoice()
     if (this.data.active!==g.id) this.mirror=false
     this.data.active=g.id
+    if (withDiagram && this.diagram) this.data.showDiagram=true
+    else delete this.data.showDiagram
     this.data.history=[g.id,...this.data.history.filter(id=>id!==g.id)].slice(0,10)
     this.phase=phase
     this.slot=0
+    this.gearPage=0
     this.page=resolvePage(page,g.id)
     this.persist()
     this.emit()
   }
-  openCode(payload:string) {
+  openCode(payload:string,withDiagram=true) {
     const decoded=decode(payload,this.custom)
     if (decoded.kind!=='known') throw Error('原阵容已变化，请重新解析')
     if (!decoded.local) (this.data.variants??={})[decoded.guide.id]=decoded.payload
-    this.pick(decoded.guide)
+    this.mirror=false
+    this.pick(decoded.guide,'board',0,withDiagram && !!decoded.diagram)
+  }
+  toggleDiagram() {
+    const token=this.data.variants?.[this.data.active]
+    if (token && this.diagram) this.openCode(token,!this.showingDiagram)
   }
   show(page:Page,phase=this.phase) {
     this.resetVoice()
+    if (page==='gear' && this.page!=='gear') this.gearPage=this.glancing ? Math.floor(this.slot/3) : 0
     if(page==='quick'||page==='strip') this.slot=0
     this.page=resolvePage(page,this.current.id)
     this.phase=phase
@@ -176,7 +193,13 @@ export class Session {
     if (build.gameCode) {
       const code=decode(build.gameCode,this.custom)
       if(code.kind==='known' && code.guide.id!==build.id) throw Error('该编号已绑定到另一套阵容')
-      if(code.kind!=='unknown' && code.kind!=='known') throw Error('游戏编号无效，请重新导入')
+      if(code.kind!=='unknown' && code.kind!=='known' && !(code.kind==='published' && !code.short))
+        throw Error('游戏编号无效，请重新导入')
+    }
+    if (build.officialId) {
+      if (build.gameCode || !official(build.officialId)) throw Error('掌盟出处无效，请重新导入')
+      if (this.custom.some(item=>item.officialId===build.officialId && item.id!==build.id))
+        throw Error('已保存这份掌盟攻略，请重新解析')
     }
     if (build.id>=0 && this.custom.length>=maxCustom) throw Error('已达自建上限，请先清理旧阵容')
     const id=build.id<0 ? build.id : Math.min(0,...this.custom.map(g=>g.id))-1
@@ -226,6 +249,7 @@ export class Session {
   }
   turn(by:number) {
     if (this.page==='plan') this.phase=(this.phase+by+phases.length)%phases.length
+    else if (this.page==='gear') this.gearPage=(this.gearPage+by+this.gearPages)%this.gearPages
     else if (this.page==='compare' && this.list.length) {
       this.compareIndex=(this.compareIndex+by+this.list.length)%this.list.length
       this.offset=Math.floor(this.compareIndex/3)*3

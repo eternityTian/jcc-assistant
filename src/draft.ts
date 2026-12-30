@@ -70,5 +70,6 @@ export function startDraft(g?:Custom,title?:string,code?:string):Custom {
     board:g?.board.map(([n,h])=>[n,h])??[],gear:g?.gear.map(([h,t])=>[h,t])??[],
     traits:g?.traits??'',when:g?.when??'',stages:g?[...g.stages]:['','',''],tip:g?.tip??'',
     gameCode:editing?g.gameCode:code||undefined,
+    ...(g?.officialId && code===undefined ? {officialId:g.officialId}:{}),
   }
 }
