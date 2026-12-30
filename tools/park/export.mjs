@@ -44,6 +44,7 @@ assert.equal(new Set(uploads).size,pictures.length,'重复配图')
 const notes={
   'intro.txt':info.webIntroduction,
   'detail.txt':app.detailIntroduction,
+  'update.txt':app.updateDescription,
   'privacy.md':portalPolicy(),
   'privacy.txt':plain(source('privacy.md')),
   'terms.txt':plain(source('terms.md')),

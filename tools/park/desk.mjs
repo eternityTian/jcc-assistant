@@ -24,7 +24,7 @@ export function desk(info,id,zip) {
     first:copy('应用简介',info.webIntroduction,'',100)+copy('应用详情',app.detailIntroduction,'',1500),
     privacy:copy('隐私协议正文',portalPolicy(),'<p class="hint">编辑框支持 Markdown。粘贴后选择「预览」，确认标题、日期和服务商链接完整。</p>'),
     public:copy('隐私保护指引链接',links.privacy)+copy('用户协议链接',links.terms)+copy('公开反馈邮箱',info.contact),
-    second:copy('版本说明',app.updateDescription)+copy('审核说明',plain(source('review.md'))),
+    second:copy('版本更新说明',app.updateDescription)+copy('审核说明',plain(source('review.md'))),
     story:copy('开发者故事标题',story.title)+copy('开发者故事',story.subtitle,'',50),
     community:copy('帖子标题',title)+copy('帖子正文',post.join('\n').trim()),
     gallery:['listening','plan','pivot','gear','quick','phone-quick-listening'].map((p,i)=>link('community/'+p+'.png',

@@ -49,7 +49,7 @@ node_modules/.bin/rapp verify dist/park/upload/JCC-Assistant.rpk --release --jso
 | 目录 | 内容 |
 | --- | --- |
 | `dist/park/upload/` | 网页所需的六个独立文件。用 `icon_store.png` 和依次编号的三张 338 × 210 商城图，选择正式包 `JCC-Assistant.rpk`。若表单要求签名公钥，使用 `developer-public.spki.der` |
-| `dist/park/copy/` | 可单独粘贴的简介、详情、隐私正文、审核说明和联系信息 |
+| `dist/park/copy/` | 可单独粘贴的简介、详情、版本更新说明（`update.txt`）、隐私正文、审核说明和联系信息 |
 | `dist/park/export/zh/` | 中文导出目录，包含清单、故事、正式包、公钥、两种图标、三张 676 × 420 高清图和隐私文档。相同十项另存为 ZIP |
 | `dist/park/community/` | 帖子和 1080 × 440 眼镜原图。建议先配 `listening.png`、`plan.png`、`pivot.png` |
 
