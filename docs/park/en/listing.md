@@ -12,7 +12,7 @@ JCC Companion is a player-made reference for the mainland Chinese version of 金
 
 Keep a four-row board in view, highlight the carry and check their recommended items. Mirror the board or collapse it to a single line while you play. Select the champions and items you have to see potential lineups. Preview which units and items you could keep before switching.
 
-Browse 43 Season 19 guides adapted from 林小北’s strategy notes, with featured picks based on patch 19.2D. The guides are a fixed snapshot. You can edit a lineup, import a recognized share code or select a strategy image for on-device recognition. Review positions and items before saving. Unlisted codes need an image or manual entry.
+Explore 43 Season 19 lineups compiled from strategy guides and lineup data. Check what to play early, when to roll and how to finish your board. You can edit a lineup, import a recognized share code or select a strategy image for on-device recognition. Review positions and items before saving. Unlisted codes need an image or manual entry.
 
 Requires compatible RayNeo iO glasses, a paired phone and the RayNeo host app. Sign in to the host as required. No additional account is needed. Once installed, saved lineups and built-in guides are available locally. Optional spoken queries use RayNeo’s speech service and may require internet access and microphone permission. Tap Stop to end continuous listening.
 
