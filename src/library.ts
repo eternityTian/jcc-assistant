@@ -7,7 +7,7 @@ import { button, card, full, gold, headerChip, icon, ink, input, line, mint, mut
 const labels:Record<Filter,string> = {推荐:'林小北  ·  19.2D',全部:'S19 阵容库',收藏:'我的收藏',自建:'我的阵容',最近:'最近使用',转阵:'转阵候选'}
 const empty:Record<Filter,string> = {
   推荐:'暂时没有推荐',全部:'暂无内容',收藏:'在对局页点收藏，即可把常用阵容留在这里。',
-  自建:'粘贴阵容码或自建一套，保存后就会出现在这里。',最近:'选用阵容后，就能在这里快速切回。',转阵:'没有可用的转阵候选。',
+  自建:'从一图流、阵容码导入或手动新建，保存后就会出现在这里。',最近:'选用阵容后，就能在这里快速切回。',转阵:'没有可用的转阵候选。',
 }
 
 function result(m:Match,index:number) {

@@ -1,4 +1,4 @@
-import type { Grid } from './grid.ts'
+import { fitAxis, type Grid } from './grid.ts'
 import type { Picture } from './png.ts'
 
 type Point={x:number,y:number,n:number}
@@ -31,17 +31,6 @@ function crosses({width:w,height:h,stride,channels:c,bytes:b}:Picture) {
   return centres
 }
 
-// Estimate position = intercept + gridIndex * pitch by least squares.
-function fit(pairs:[number,number][]) {
-  const n=pairs.length
-  let sx=0,sy=0,sxx=0,sxy=0
-  for (const [x,y] of pairs) {
-    sx+=x; sy+=y; sxx+=x*x; sxy+=x*y
-  }
-  const slope=(sxy*n-sx*sy)/(n*sxx-sx*sx)
-  return [(sy-slope*sx)/n,slope]
-}
-
 export function markedBoard(im:Picture):Grid|undefined {
   const w=im.width,h=im.height
   if (w/h<1.38 || w/h>1.96) return
@@ -62,7 +51,7 @@ export function markedBoard(im:Picture):Grid|undefined {
         used.add(row*7+col)
       }
       if (used.size<6) break
-      const [left,width]=fit(horizontal),[top,height]=fit(vertical)
+      const [left,width]=fitAxis(horizontal),[top,height]=fitAxis(vertical)
       if (!Number.isFinite(left+width+top+height) || width<=0 || height<=0) break
       x=left; dx=width; y=top; dy=height
       if (scale===.035 && used.size>best && Math.abs(dy/dx-.89)<.035 &&

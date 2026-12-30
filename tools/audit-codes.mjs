@@ -33,7 +33,8 @@ try {
   await checkIdle(app)
   await click('对局')
   const original=(await read('glasses')).text
-  await click('阵容码')
+  await click('导入')
+  await see('phone','选择一图流或截图')
   const field=(await read()).lines.find(line=>line.includes(' TextField '))
   assert(field && field.includes('[inputText] ""'),'输入框非空，请先处理现有内容')
   for(const [code,id,title] of codes) {

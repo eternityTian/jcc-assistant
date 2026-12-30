@@ -40,11 +40,14 @@ export function difference(a:Uint32Array,b:Uint32Array) {
 
 // Average small patches to tolerate scaling and JPEG noise. The caller
 // supplies the width of the centre region, excluding borders and badges.
-export function describe(im:Picture,x:number,y:number,w:number) {
+export function describe(im:Picture,x:number,y:number,w:number,interpolate=false) {
   const {stride,channels,bytes}=im
   const step=w/side
   if (w<5 || x<w/2 || y<w/2 || x+w/2>im.width || y+w/2>im.height) return
   const values=new Float32Array(4*count)
+  // For tiny item icons a whole-pixel rounding error can lose an edge.
+  // Interpolate at the sample centre instead of averaging unequal blocks.
+  const tiny=interpolate && step>=1 && w<16
   let k=0,mean=0,power=0,chroma=0
   for (let row=0;row<side;row++) {
     const top=Math.floor(y+(row-3+.12)*step)
@@ -53,13 +56,23 @@ export function describe(im:Picture,x:number,y:number,w:number) {
       const left=Math.floor(x+(col-3+.12)*step)
       const right=Math.floor(x+(col-2-.12)*step)
       let r=0,g=0,b=0
-      for (let py=top;py<=bottom;py++) {
+      if (tiny) {
+        const fx=x+(col-2.5)*step-.5,fy=y+(row-2.5)*step-.5
+        const ix=Math.floor(fx),iy=Math.floor(fy)
+        const i=iy*stride+1+ix*channels
+        const j=i+stride,tx=fx-ix,ty=fy-iy
+        const a=(1-tx)*(1-ty),b1=tx*(1-ty),c=(1-tx)*ty,d=tx*ty
+        const xr=ix+1<im.width?channels:0,yr=iy+1<im.height?j:i
+        r=bytes[i]*a+bytes[i+xr]*b1+bytes[yr]*c+bytes[yr+xr]*d
+        g=bytes[i+1]*a+bytes[i+xr+1]*b1+bytes[yr+1]*c+bytes[yr+xr+1]*d
+        b=bytes[i+2]*a+bytes[i+xr+2]*b1+bytes[yr+2]*c+bytes[yr+xr+2]*d
+      } else for (let py=top;py<=bottom;py++) {
         let i=py*stride+1+left*channels
         for (let px=left;px<=right;px++) {
           r+=bytes[i];g+=bytes[i+1];b+=bytes[i+2];i+=channels
         }
       }
-      const size=(right-left+1)*(bottom-top+1)
+      const size=tiny?1:(right-left+1)*(bottom-top+1)
       chroma+=(Math.max(r,g,b)-Math.min(r,g,b))/size
       values[k++]=r/size;values[k++]=g/size;values[k++]=b/size
       const light=(r+g*2+b)/(size*4)

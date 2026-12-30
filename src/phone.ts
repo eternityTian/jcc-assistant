@@ -11,7 +11,7 @@ import { button, card, danger, full, gold, icon, ink, mint, muted, ratio, sea, t
 import type { Custom, Draft } from './personal.ts'
 
 type Tab='board'|'library'|'codes'
-const labels:Record<Tab,string>={board:'对局',library:'阵容库',codes:'阵容码'}
+const labels:Record<Tab,string>={board:'对局',library:'阵容库',codes:'导入'}
 
 export class PhoneScene extends UIScene {
   private readonly chrome=state<number>([])
@@ -20,7 +20,10 @@ export class PhoneScene extends UIScene {
   private readonly stack=navigationController({initialRoute:'home'})
   private readonly query=state('')
   private readonly codes=new CodeDesk((g,name,code)=>this.edit(g,name,code),(g,payload,picture)=>this.accept(g,payload,picture),()=>{
-    if (this.tab==='codes' && !this.editor && !this.requested) this.scrollTo(150)
+    if (this.tab==='codes' && !this.editor && !this.requested) {
+      this.refresh()
+      this.top()
+    }
   })
   private readonly picker=new HandPicker(()=>this.closePicker(),(held,pivot)=>{
     this.picking=false
@@ -44,6 +47,7 @@ export class PhoneScene extends UIScene {
     this.container.registerSceneCleanup(phoneShell.onBack(()=>this.back()))
     this.container.registerSceneCleanup(()=>s.hidden('phone'))
     this.container.registerSceneCleanup(()=>this.editor?.dispose())
+    this.container.registerSceneCleanup(()=>this.codes.dispose())
   }
   protected override onResize(size:Size) {
     const short=size.height<735
@@ -100,6 +104,7 @@ export class PhoneScene extends UIScene {
     }
   }
   private select(tab:Tab) {
+    if (this.tab==='codes' && tab!=='codes') this.codes.dispose()
     this.picking=false
     this.requested=undefined
     if (tab==='codes') {
@@ -117,6 +122,7 @@ export class PhoneScene extends UIScene {
     if (this.editor) this.editor.back()
     else if (this.requested) { this.requested=undefined; this.refresh() }
     else if (this.picking) this.closePicker()
+    else if (this.tab==='codes' && this.codes.back()) return
     else if (s.voice) s.cancel()
     else if (s.page==='compare' && this.tab==='board') s.show('list')
     else this.select('board')

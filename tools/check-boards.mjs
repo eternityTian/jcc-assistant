@@ -3,12 +3,15 @@
 import { execFileSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmdirSync, unlinkSync } from 'node:fs'
 import { join } from 'node:path'
-import { inflateSync } from 'node:zlib'
+import { crc32, inflateSync } from 'node:zlib'
 import assert from 'node:assert/strict'
 import { codes } from '../src/data/codes.ts'
 import { diagrams } from '../src/data/diagrams.ts'
 import { recognize } from '../src/vision/recognize.ts'
 import { readPng } from '../src/vision/png.ts'
+import { importSize } from '../src/vision/photo.ts'
+import { photoDraft } from '../src/vision/review.ts'
+import { gameShare, validate } from '../src/personal.ts'
 
 const root=process.argv[2]||'../../jcc-strategy-lab'
 const articles=new Map()
@@ -47,14 +50,102 @@ function scan(source,payload) {
   const original=sourceFile(source,payload)
   const [w,h]=execFileSync('sips',['-g','pixelWidth','-g','pixelHeight',original],{encoding:'utf8'})
     .match(/(?<=: )\d+/g).map(Number)
-  const max=Math.min(1280,Math.floor(w*850/h))
+  const {width,height}=importSize
   const ops=source>=39803 && source<=39812?[]:
-    max<1280?['--resampleHeight','850']:['-Z','1280']
+    w*height<h*width?['--resampleHeight',String(height)]:['-Z',String(width)]
+  return recognize(resize(original,ops))
+}
+function resize(original,ops) {
   execFileSync('sips',[...ops,'-s','format','png',original,'--out',file])
   try {
-    const im=readPng(readFileSync(file),(b,maxOutputLength)=>inflateSync(b,{maxOutputLength}))
-    return recognize(im)
+    return readPng(readFileSync(file),(b,maxOutputLength)=>inflateSync(b,{maxOutputLength}))
   } finally { unlinkSync(file) }
+}
+
+// Full posters also exist without an associated game ID. Keep these two
+// manual transcriptions in the audit only. The app sees pixels, never paths.
+const additional=[
+  {source:75102,board:[[1,'牛头'],[2,'洛克'],[9,'加里奥'],[18,'地狱像'],[19,'派克'],[20,'乌鸦'],[21,'巴德'],[26,'梅尔'],[27,'阿萝拉']],
+    gear:[['阿萝拉','青龙刀 帽子 法爆'],['牛头','冰甲 冰甲 振奋'],['洛克','偷偷 法爆 离子'],['派克','偷偷 夜刃 血手'],['梅尔','鬼书 虚空杖']]},
+  {source:76202,board:[[3,'盖伦'],[9,'奎桑提'],[10,'日女'],[20,'永恩'],[21,'豹女'],[22,'佛耶戈'],[25,'拉露恩'],[26,'蚂蚱'],[27,'阿狸']],
+    gear:[['阿狸','法爆 青龙刀 帽子'],['盖伦','血手 血手 板甲'],['拉露恩','鬼书 法爆 青龙刀'],['日女','离子'],['豹女','偷偷']]},
+]
+
+function withMargins(im) {
+  const width=im.width+44,height=im.height+98,channels=im.channels
+  const stride=1+width*channels,bytes=new Uint8Array(height*stride)
+  for (let j=0;j<im.height;j++)
+    bytes.set(im.bytes.subarray(j*im.stride+1,(j+1)*im.stride),(j+71)*stride+1+22*channels)
+  return {width,height,stride,channels,bytes}
+}
+
+// Vary how much of the left-hand trait panel, border and title survives.
+// These are pixel bounds on the 1280-wide input, scaled for the smaller run.
+const cropBoxes=[
+  [582,12,1241,328],[578,0,1249,338],[566,4,1251,341],[550,0,1266,346],
+  [529,2,1266,346],[517,7,1249,342],[440,2,1264,354],[402,4,1265,346],
+]
+function crop(im,box) {
+  const [left,top,right,bottom]=box.map(v=>Math.round(v*im.width/1280))
+  const width=right-left,height=bottom-top,channels=im.channels
+  const stride=width*channels+1,bytes=new Uint8Array(stride*height)
+  for (let y=0;y<height;y++) {
+    const start=(top+y)*im.stride+1+left*channels
+    bytes.set(im.bytes.subarray(start,start+stride-1),1+y*stride)
+  }
+  return {width,height,channels,stride,bytes}
+}
+
+// Associate a known source with each poster before running recognition. These
+// six articles reproduce the same boards with different text or formatting.
+const sameBoards=new Map([[77802,40010],[75702,39417],[75602,39110],
+  [75401,39115],[75002,38716],[74802,40017]])
+function posters() {
+  const references=new Map([...Object.values(diagrams),...additional].map(d=>[d.source,d]))
+  const images=new Map()
+  let files=0,positions=0,kits=0,checks=0,cut=0
+  for (const [number,{article}] of articles) {
+    const dir=join(article,'images')
+    for (const name of readdirSync(dir).filter(n=>n.endsWith('.png'))) {
+      const source=join(dir,name)
+      const bytes=readFileSync(source)
+      const w=bytes.readUInt32BE(16),h=bytes.readUInt32BE(20)
+      if (w<2450 || Math.abs(w/h-1.595)>.036) continue
+      files++
+      const key=bytes.length+'-'+crc32(bytes)
+      const index=number*100+parseInt(name)
+      const expected=references.get(sameBoards.get(index)??index)??references.get(number)
+      if (expected || !images.has(key)) images.set(key,{source,expected})
+    }
+  }
+  for (const {source,expected} of images.values()) {
+    assert(expected,'请人工核对未确认的棋盘 '+source)
+    positions+=expected.board.length
+    kits+=expected.gear.length
+    for (const width of [importSize.width,960,750]) {
+      const im=resize(source,['-Z',String(width)])
+      function verify(picture,cropped=false) {
+        const scan=recognize(picture)
+        const {guide}=photoDraft(scan)
+        const tag=source+' · '+picture.width+'×'+picture.height
+        assert.deepEqual(scan.board,expected.board,'独立识图站位 '+tag)
+        assert.deepEqual(Object.fromEntries(scan.gear),Object.fromEntries(expected.gear),'独立识图装备 '+tag)
+        // A board-only cut does not include the recommended carry below it.
+        if (!cropped) assert.equal(guide.gear[0][0],expected.gear[0][0],'首位英雄 '+tag)
+        assert.deepEqual([...scan.unsure,...scan.partial],[],'未识别 '+tag)
+        assert.equal(gameShare(guide),'')
+        validate(guide)
+        if (cropped) cut++
+        else checks++
+      }
+      verify(im)
+      if (width===960) verify(withMargins(im))
+      if (width>=960) for (const box of cropBoxes) verify(crop(im,box),true)
+    }
+  }
+  assert(images.size>=41,'本机一图流样本不完整')
+  console.log(files+' 张一图流去重为 '+images.size+' 张，'+positions+' 格，'+kits+' 组装备，'+checks+' 次原图、缩放和留白检查通过')
+  console.log(cut+' 次独立棋盘裁图检查通过，含两种分辨率和八种边距')
 }
 const crops=[
   '0加里奥 1俄洛伊 2史密奇 3盖伦 4日女 5奎桑提 21卢锡安 22猫咪 23阿狸',
@@ -93,6 +184,7 @@ try {
     assert.deepEqual(actual.unsure,i===0?[6,13,20,27]:[])
   }
   console.log(crops.length+' 张裁图定位检查通过')
+  posters()
 } finally {
   rmdirSync(tmp)
 }
