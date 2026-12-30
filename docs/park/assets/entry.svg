@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="60" height="60" viewBox="0 0 60 60">
+  <title>金铲铲助手</title>
+  <g fill="none" stroke="#fff" stroke-linecap="round" stroke-linejoin="round">
+    <path stroke-width="4.7" d="M32 23 48 5a5 5 0 1 1 7 7L37 28l-.9 8c-.1 1.8-.9 3.4-2 4.8L21 55a3 3 0 0 1-4.3 0L5 43.3a3 3 0 0 1 0-4.3L19.2 26a8 8 0 0 1 4.8-2.1Z"/>
+    <path stroke-width="3.6" d="m15 41 10-10m-5 15 10-10"/>
+  </g>
+  <path fill="#fff" d="M14 3Q15 12 23 13 15 14 14 23 13 14 5 13 13 12 14 3ZM48 36Q49 45 57 46 49 47 48 56 47 47 39 46 47 45 48 36Z"/>
+</svg>

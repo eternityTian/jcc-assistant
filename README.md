@@ -1,6 +1,8 @@
 # 金铲铲助手
 
-在雷鸟 iO 眼镜里看站位、查出装和翻运营，手机负责选牌、编辑与导入。应用标识为 `com.ettiancoder.rayneo.jccassistant`。本项目使用原生 RApp 双场景，手机和眼镜共享本局状态。
+雷鸟 iO 眼镜上的《金铲铲之战》阵容助手。对局中说出手里的牌，就能在眼镜上看站位、查出装、找转阵思路。手机可以选牌、编辑阵容、导入攻略图，两端同步显示本局选择。
+
+<img src="docs/park/assets/raw/listening.png" alt="眼镜速览界面，棋盘下方显示当前英雄的装备和正在听状态" width="540">
 
 <p>
   <img src="docs/screens/board.png" alt="手机对局界面，站位和主力装备" width="23%">
@@ -63,6 +65,8 @@
 
 ## 数据与隐私
 
+[隐私保护指引](https://github.com/eternityTian/jcc-assistant/blob/park-docs/zh/privacy.md) · [用户协议](https://github.com/eternityTian/jcc-assistant/blob/park-docs/zh/terms.md) · [联系志鸿](mailto:ettiancoder@gmail.com)
+
 使用者提供的林小北 S19 资料整理为 43 套攻略。首页 11 套按 #400 的 19.2D 原文排序，其余可在全部中查找。公开资料只用于导入预览和识图，保存后加入自建。具体来源、可复制的样例和识图范围见[阵容码与识图说明](docs/import.md)。
 
 应用在本机完成检索、编号匹配和棋盘识别，不读取游戏进程、屏幕、账号或对局数据，不执行游戏操作。系统选图只读取你选中的图片，处理后清理应用内的导入副本。阵容码和所选图片不会上传。声明麦克风和剪贴板两项权限，均由显式操作触发。语音经过雷鸟宿主的语音识别服务，是否需要联网取决于宿主。应用不另存录音，不把识别原文写入本地存储或运行日志。追问用的英雄和来牌信息只在本次会话中使用。攻略与已保存阵容无需语音服务即可查阅。
@@ -77,8 +81,11 @@ npm test
 npm run validate
 ```
 
-`validate` 依次运行 RApp 检查、权限检查、TypeScript 校验、开发签名打包和验签。产物位于 [build/jcc-assistant.rpk](build/jcc-assistant.rpk)，可通过雷鸟 DevTool 的「导入 RPK」安装到开发环境。未使用正式发布签名。
+`validate` 依次运行 RApp 检查、权限检查、TypeScript 校验、开发签名打包和验签。开发包位于 `build/jcc-assistant.rpk`，可通过雷鸟 DevTool 的「导入 RPK」安装到开发环境。
 
+原生双场景 RApp 的应用标识为 `com.ettiancoder.rayneo.jccassistant`。RayNeo Park 中文送审版本为 `0.4.0+6`，正式包在签名机上单独构建。仓库不包含安装包、私钥或签名配置。
+
+- [RayNeo Park 正式包构建与上架资料](docs/park/README.md)
 - [双模拟器联调与验收记录](docs/validation.md)
 - [本地攻略的校对与更新](docs/data.md)
 - [雷鸟开发指南](https://open.rayneo.cn/portal/guide/index.html)

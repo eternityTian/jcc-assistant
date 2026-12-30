@@ -21,6 +21,8 @@ local.properties
 *.pfx
 *.key
 *.pem
+developer-public.spki.der
+signing.json
 signing.properties
 credentials.json
 secrets.json

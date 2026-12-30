@@ -1,9 +1,9 @@
 {
   "package": "com.ettiancoder.rayneo.jccassistant",
-  "version": "0.4.0+5",
+  "version": "0.4.0+6",
   "name": "@string/app_name",
   "lang": "system",
-  "icon": "res/app_icon.svg",
+  "icon": "res/app_icon.png",
   "scenes": { "glasses": "always", "phone": "always" },
   "permissions": ["microphone","clipboard"]
 }

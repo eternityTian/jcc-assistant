@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {setImmediate as settle} from 'node:timers/promises'
-import {Session} from '../src/session.ts'
+import {Session,phaseText} from '../src/session.ts'
 import {speechHint} from '../src/voice.ts'
 
 const current={sessionId:'current',source:'phone'}
@@ -82,6 +82,25 @@ test('连续听按完整句切换装备、运营和转阵，切页不中止，�
   assert.deepEqual(finishes,['g1','g2','g3','g4'])
   assert.equal(notices.size,0)
   assert.equal(events.at(-1),'')
+})
+
+test('商店示例从永恩和阿狸的候选切到兄弟双C，再追问中期运营',async t=>{
+  t.mock.timers.enable({apis:['setTimeout','Date'],now:1000})
+  const env=await live(t,['我有永恩和阿狸。','第二个。','看中期。','停止收音。'])
+  const {s}=env
+  await completeTurn(t,env)
+  assert.equal(s.page,'list')
+  assert.deepEqual(s.matches.slice(0,2).map(m=>m.guide.name),['天才阿狸','兄弟双C'])
+  await completeTurn(t,env)
+  assert.equal(s.page,'board')
+  assert.equal(s.current.name,'兄弟双C')
+  await completeTurn(t,env)
+  assert.equal(s.page,'plan')
+  assert.equal(s.phase,2)
+  assert.match(phaseText(s.current,s.phase),/升7.*解锁亚索/)
+  assert(s.continuous)
+  await completeTurn(t,env)
+  assert(!s.continuous)
 })
 
 test('连续追问延续阵容和带装英雄，忽略闲谈，站位与装备可回完整页',async t=>{
