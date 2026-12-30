@@ -43,6 +43,10 @@ export function groupsFor(kind:HandTab,current:Guide) {
 export function cleanHand(items:string[]) {
   return [...new Set(items)].filter(v=>categories.has(v)).slice(0,handLimit)
 }
+const canonical=new Map([...categories.keys()].map(name=>[name.toLowerCase(),name]))
+export function spokenItems(words:string[]) {
+  return cleanHand(words.map(word=>canonical.get(word)??''))
+}
 export function handMode(items:string[]):Loadout|'board' {
   if (items.some(v=>categories.get(v)==='转职')) return 'emblem'
   if (items.some(v=>categories.get(v)==='神器')) return 'relic'

@@ -1,5 +1,5 @@
 import { Column, ForEach, Navigation, Row, Scroll, Space, Text, UIScene, navigationController,
-  phoneShell, scrollController, state, type NavigationChange, type Size, type UI } from 'rapp'
+  phoneShell, scrollController, state, type NavigationChange, type Size, type Timeout, type UI } from 'rapp'
 import { session as s } from './session.ts'
 import { match, comparison } from './match.ts'
 import { library, voicePanel } from './library.ts'
@@ -7,7 +7,7 @@ import { CodeDesk } from './codes.ts'
 import { BuildEditor } from './editor.ts'
 import { HandPicker } from './picker.ts'
 import { startDraft } from './draft.ts'
-import { button, card, danger, full, gold, icon, ink, mint, muted, ratio, sea, text } from './palette.ts'
+import { button, card, danger, full, gold, icon, ink, mint, muted, ratio, sea, text, white } from './palette.ts'
 import type { Custom, Draft } from './personal.ts'
 
 type Tab='board'|'library'|'codes'
@@ -16,6 +16,8 @@ const labels:Record<Tab,string>={board:'对局',library:'阵容库',codes:'导�
 export class PhoneScene extends UIScene {
   private readonly chrome=state<number>([])
   private readonly frame=state<number>([])
+  private readonly heard=state<{raw:string,summary:string,seq:number}>([])
+  private clearHeard?:Timeout
   private scroll=scrollController()
   private readonly stack=navigationController({initialRoute:'home'})
   private readonly query=state('')
@@ -43,6 +45,13 @@ export class PhoneScene extends UIScene {
 
   protected override onCreate() {
     super.onCreate()
+    this.container.registerSceneCleanup(s.watchHeard((raw,summary)=>{
+      this.clearTranscript()
+      if (!raw || this.editor || this.requested || this.tab==='codes') return
+      this.heard.set([{raw:raw.replace(/\s+/g,' ').slice(0,80),summary,seq:++this.rev}])
+      this.clearHeard=setTimeout(()=>this.clearTranscript(),10000)
+    }))
+    this.container.registerSceneCleanup(()=>this.clearTranscript())
     this.container.registerSceneCleanup(s.subscribe(()=>this.sync()))
     this.container.registerSceneCleanup(phoneShell.onBack(()=>this.back()))
     this.container.registerSceneCleanup(()=>s.hidden('phone'))
@@ -62,6 +71,11 @@ export class PhoneScene extends UIScene {
     try { this.scroll.scrollTo(y) } catch { /* A new scene starts at the top. */ }
   }
   private top() { this.scrollTo(0) }
+  private clearTranscript() {
+    if (this.clearHeard!==undefined) clearTimeout(this.clearHeard)
+    this.clearHeard=undefined
+    if (this.heard.get().length) this.heard.set([])
+  }
   private sync() {
     if (this.editor || this.requested) return
     if (this.tab==='codes') {
@@ -93,8 +107,9 @@ export class PhoneScene extends UIScene {
       this.shell=heading+back
       void phoneShell.setPage(heading,back).catch(()=>{})
     }
-    if (this.previous!==shell) {
-      this.previous=shell
+    const tabs=shell+(s.liveSource??'')
+    if (this.previous!==tabs) {
+      this.previous=tabs
       this.chrome.set([++this.rev])
     }
     this.frame.set([++this.rev])
@@ -104,6 +119,7 @@ export class PhoneScene extends UIScene {
     }
   }
   private select(tab:Tab) {
+    this.clearTranscript()
     if (this.tab==='codes' && tab!=='codes') this.codes.dispose()
     this.picking=false
     this.requested=undefined
@@ -189,16 +205,17 @@ export class PhoneScene extends UIScene {
     const on=this.tab===tab
     return Column({align:'center',justify:'center'},[
       Row({align:'center',justify:'center'},[
-        icon(tab+(on?'_active':''),19),Space(7),
+        s.continuous?Space(0):icon(tab+(on?'_active':''),19),Space(s.continuous?0:7),
         Text({str:labels[tab],maxLines:1}).style({fontSize:16,textColor:on?gold:muted}),
       ]).style({width:full,height:38}),
       Row({}).style({width:32,height:3,borderRadius:2,background:on?gold:ink}),
-    ]).style({width:ratio(.33),height:full}).onClick(()=>this.select(tab))
+    ]).style({width:ratio(s.continuous?.22:.33),height:full}).onClick(()=>this.select(tab))
   }
   private tabs() {
     if (this.editor) return Space(0)
     return Row({justify:'between',align:'center'},[
       this.nav('board'),this.nav('library'),this.nav('codes'),
+      s.continuous?button(s.liveSource==='phone'?'手机 · 停止':'眼镜 · 停止',()=>s.stopContinuous(),ratio(.32),sea,mint,34,14):Space(0),
     ]).style({width:full,height:ratio(.073)})
   }
   private view():UI {
@@ -220,6 +237,13 @@ export class PhoneScene extends UIScene {
       ForEach(this.chrome,()=>this.tabs(),v=>v),
       Scroll({controller:this.scroll},[
         Column({},[
+          ForEach(this.heard,note=>Column({},[
+            Column({},[
+              text('听到「'+note.raw+'」',15,white),Space(4),
+              text(note.summary,14,mint),
+            ]).style({width:full,padding:12,background:sea,borderRadius:12}).onClick(()=>this.clearTranscript()),
+            Space(10),
+          ]).style({width:full}),note=>note.seq),
           ForEach(this.frame,()=>Column({},[
             s.warning?text(s.warning,14,danger):Space(0),
             !this.editor && !this.requested && !this.picking && s.draft && !s.voice?Column({},[

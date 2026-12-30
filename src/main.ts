@@ -7,7 +7,7 @@ import { StrategyFunctions } from './system-tools.ts'
 const key='jcc.s19.profile'
 export async function main() {
   const snapshot=await storage.get<string>(key).catch(()=>'unavailable')
-  session.load(snapshot,data=>storage.set(key,data),speechRecognition)
+  session.load(snapshot,data=>storage.set(key,data),speechRecognition,target=>appContext.isSceneVisible(target))
   appContext.onSceneVisibilityChanged(e=>{ if (!e.visible) session.hidden(e.target) })
   await appContext.runScene(GlassesScene,{on:'glasses'})
   await appContext.runScene(PhoneScene,{on:'phone'})

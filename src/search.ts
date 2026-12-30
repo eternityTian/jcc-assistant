@@ -86,12 +86,32 @@ for (const [key, names] of Object.entries(aliases)) {
 const ordered = [...terms.keys()].sort((a,b)=>b.length-a.length)
 
 function normalize(s: string) {
-  return fold(s).replace(/95/g,'九五').replace(/真实伤害/g,'真伤').replace(/心之刚|心刚|心钢/g,'心之钢')
+  return fold(s).replace(/95/g,'九五').replace(/真实伤害/g,'真伤')
+    // Require the full build name. “越南” alone is not a champion request.
+    .replace(/[心新星欣鑫]之?[钢刚港纲缸][月越岳粤悦][男南难楠]/g,'心之钢月男')
+    .replace(/心之刚|心刚|心钢/g,'心之钢')
     .replace(/(兄弟|蔷薇|德佛)双[西希溪膝吸喜]/g,'$1双c')
     .replace(/绝世|爵式|爵士乐/g,'爵士').replace(/护胃|护位/g,'护卫').replace(/2星安妮/g,'二星安妮')
     .replace(/转职/g,'转').replace(/编舞师转/g,'编舞转')
 }
 export const roster = [...new Set(guides.flatMap(g=>g.board.map(x=>x[1])))].sort()
+// A longer title wins over one embedded within it, e.g. 七五杀铁男.
+// Explicitly reporting cards still uses the normal hand matcher.
+const titleKeys=new Map(guides.map(g=>[g.id,normalize(g.name)]))
+export function explicitBuild(query:string,pool:Guide[]=guides) {
+  const raw=normalize(query)
+  if (raw.length<2 || /我有|来[了牌]|拿[了到]|手[里上]/.test(raw)) return
+  let longest=1
+  let selected:Guide|undefined
+  for (const g of pool) {
+    const key=titleKeys.get(g.id)??normalize(g.name)
+    if (key.length>longest && raw.includes(key)) {
+      longest=key.length
+      selected=g
+    }
+  }
+  return selected
+}
 const champions=new Set(roster.map(fold))
 export function shortName(value: string) {
   const key = terms.get(fold(value)) ?? fold(value)
@@ -160,6 +180,7 @@ function weight(g: Guide, t: string) {
 }
 export function search(query: string, pool: Guide[] = guides): Match[] {
   const raw = normalize(query)
+  const title=explicitBuild(query,pool)
   const keys = tokens(query)
   // New heroes and items named in a personal build need not be in this season's dictionary.
   for (const g of pool) if (g.id<0) {
@@ -179,7 +200,7 @@ export function search(query: string, pool: Guide[] = guides): Match[] {
       const w = weight(g,t)
       if (w) { score+=w+80; hits.push(t) }
     }
-    if (named) score+=raw===name?1500:exact?500:150
+    if (named) score+=raw===name?1500:title===g?1000:exact?500:150
     else if (raw && name.includes(raw)) score+=15
     else if (raw.length>=2 && normalize(g.traits).includes(raw)) score+=9
     if (raw && !score) continue

@@ -3,7 +3,7 @@ import type { Session } from './session.ts'
 // Present a result in the RApp. The caller receives a view status only.
 // Do not expose personal notes, build names, clipboard or microphone access.
 export function showForAssistant(s:Session,input:unknown) {
-  if (s.voice) return {shown:false,reason:'请先完成应用内语音搜索'}
+  if (s.voice || s.continuous) return {shown:false,reason:'请先完成应用内语音搜索'}
   if (typeof input!=='string' || !input.trim() || input.length>80 ||
     /[\u0000-\u001f\u007f]/.test(input)) return {shown:false,reason:'请输入简短的阵容查询'}
   const q=input.replace(/[\s。！？，、.?!,“”「」]/g,'')

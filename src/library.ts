@@ -63,8 +63,12 @@ export function library(draft:State<string>,openCodes:()=>void,openPicker:()=>vo
     Row({align:'center',justify:'between'},[
       button(s.hand.length?'调整来牌  ·  '+s.hand.length+' 项':'选来牌',()=>{
         void ctrl.blur().catch(()=>{});openPicker()
-      },ratio(.48),sea,mint,42,small?14:15,'hand'),
-      button('手机语音',()=>{void ctrl.blur().catch(()=>{});s.speak('phone')},ratio(.49),mint,ink,42,15,'mic'),
+      },ratio(.40),sea,mint,42,small?13:14,s.hand.length?'':'hand'),
+      s.continuous?button((s.liveSource==='phone'?'手机':'眼镜')+'连听  ·  停止',()=>s.stopContinuous(),ratio(.57),mint,ink,42):
+        Row({justify:'between'},[
+          button('手机语音',()=>{void ctrl.blur().catch(()=>{});s.speak('phone')},ratio(.48),panel,mint,42,small?13:15),
+          button('手机连听',()=>{void ctrl.blur().catch(()=>{});s.startContinuous('phone')},ratio(.48),mint,ink,42,small?13:15),
+        ]).style({width:ratio(.57)}),
     ]).style({width:full}),
     Space(14),
     s.isPivot?Row({justify:'between'},[
@@ -99,12 +103,22 @@ export function voicePanel() {
   return Column({},[
     line('语音搜索',15,mint),Space(8),
     text(s.voice,21,white),Space(8),
-    text('可以说「爵士天使装备」「前期怎么过渡」，或「我有狗头和泰坦」。',15,soft),
+    s.partial?Column({},[
+      text(s.partial,19,mint),Space(10),
+      button('采用这段指令',()=>s.usePartial(),full,sea,mint),Space(10),
+    ]).style({width:full}):Space(0),
+    text(s.interrupted?'本次没有切换阵容。可以重试眼镜收音，或选择其他输入方式。':
+      '看到「正在听」后再说。首次使用请允许麦克风权限。',15,soft),
     Space(12),
-    Row({justify:'between'},[
+    s.interrupted?Row({justify:'between'},[
+      button('返回',()=>s.cancel(),ratio(.22),panel,muted),
+      button('眼镜连听',()=>s.startContinuous(),ratio(s.alternative ? .35 : .75),sea,mint),
+      s.alternative==='phone'?button('用手机说',()=>s.speak('phone'),ratio(.37),mint,ink):Space(0),
+    ]).style({width:full}):Row({justify:'between'},[
       button('返回',()=>s.cancel(),ratio(.34),panel,muted),
       s.recordingNow&&!s.ready?button('取消收音',()=>s.cancel(),ratio(.63),sea,mint)
-        :button(s.ready?'说完了':source==='phone'?'用手机说':'用眼镜说',()=>s.speak(source),ratio(.63),mint,ink),
+        :button(s.ready?'说完了':!s.alternative?'重试':source==='phone'?'用手机说':'用眼镜说',
+          ()=>s.ready?s.speak(s.source??'phone'):s.retryVoice(),ratio(.63),mint,ink),
     ]).style({width:full}),
     Space(14),button('改用文字搜索',()=>s.browse('全部'),full,panel,soft),
   ]).style({width:full,padding:18,background:card,borderRadius:18})

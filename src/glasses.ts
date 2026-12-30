@@ -152,12 +152,13 @@ function compare(g:Guide,to:Guide) {
     ]).style({width:W,height:height*row.rows.length}),r=>r.label),
   ]).style({width:W,height:164})
 }
-function speech() {
+function speech(caption:State<string>) {
+  const gap=s.interrupted
   return Column({},[
-    heading('语音搜索',s.ready?'说完按确认，或等待识别':s.recordingNow?'请稍候':'可在手机输入同样的指令'),
-    label(s.voice,W,55,fit(s.voice,W,25)),
-    label('试试说   “来了狗头和莉莉娅”',W,35,22,green),
-    label('“爵士天使装备”    “看中期”    “转阵”',W,35,21,dim),
+    heading('语音搜索',s.recordingNow?'说完后等待识别':'也可在手机输入'),
+    Text({str:caption,gravity:'centerStart',maxLines:1}).style({width:W,height:55,fontSize:23,textColor:bright}),
+    label(s.partial||(gap?'点「重试」再用眼镜收音':'试试说   “来了狗头和莉莉娅”'),W,35,22,green),
+    label(s.partial?'内容正确就点「采用」，否则重试':gap && s.alternative==='phone'?'选「手机说」可用手机麦克风':'“爵士天使装备”    “看中期”    “转阵”',W,35,21,dim),
   ]).style({width:W,height:164})
 }
 
@@ -167,15 +168,23 @@ const choose:Action=['阵容',()=>s.browse('推荐')]
 const gear:Action=['装备',()=>s.show('gear')]
 const guide:Action=['运营',()=>s.show('plan')]
 const pivot:Action=['转阵',()=>s.browse('转阵')]
-const mic:Action=['语音',()=>s.speak('glasses')]
+const mic:Action=['语音',()=>s.continuous?s.stopContinuous():s.startContinuous()]
 const back:Action=['上页',()=>s.turn(-1)]
 const next:Action=['下页',()=>s.turn(1)]
 function actions():Action[] {
   const fav:Action=[s.favorites.includes(s.current.id)?'已收藏':'收藏',()=>s.favorite()]
+  if (s.interrupted) return [
+    ['返回',()=>s.cancel()],s.partial?['采用',()=>s.usePartial()]:choose,gear,guide,
+    s.alternative==='phone'?['手机说',()=>s.speak('phone')]:home,
+    ['重试',()=>s.startContinuous()],
+  ]
   const speak=s.alternative==='phone'?'手机说':s.alternative==='glasses'?'眼镜说':'重试'
   if (s.voice) return [
     ['返回',()=>s.cancel()],choose,gear,guide,home,
-    [!s.recordingNow?speak:s.ready?'说完了':'取消',()=>s.recordingNow&&!s.ready?s.cancel():s.speak(s.alternative??'glasses')],
+    [!s.recordingNow?speak:s.ready?'说完了':'取消',()=>{
+      if (s.recordingNow) return s.ready?s.speak(s.source??'phone'):s.cancel()
+      s.retryVoice()
+    }],
   ]
   if (s.page==='list') {
     const filter=s.filter==='收藏'?'自建':s.filter==='自建'?'最近':s.filter==='最近'?'推荐':'收藏'
@@ -193,29 +202,43 @@ function actions():Action[] {
   }
   return [choose,gear,guide,pivot,[s.mirror?'还原':'镜像',()=>s.toggleMirror()],mic]
 }
+type Bar='default'|'voice'|'quick'|'offer'
 export class GlassesScene extends UIScene {
   private readonly frame=state<number>([])
-  private readonly footer=state<boolean>([])
+  private readonly footer=state<{bar:Bar,offer:string,key:number}>([])
   private readonly foldLabel=state('单行')
-  private quick?:boolean
+  private readonly caption=state('')
+  private readonly live=state(mic[0])
+  private readonly onAir=state<number>([])
+  private hearing=false
+  private bar?:Bar
   private serial=0
   private readonly labels=Array.from({length:6},()=>state(''))
   protected override onCreate() {
     super.onCreate()
+    this.container.registerSceneCleanup(s.watchLive(label=>{
+      this.live.set(label||mic[0])
+      if (!!label!==!!this.onAir.get().length) this.onAir.set(label?[1]:[])
+    }))
     this.container.registerSceneCleanup(s.subscribe(()=>{
-      const quick=s.glancing&&!s.voice
+      const bar:Bar=s.voice?'voice':s.partial?'offer':s.glancing?'quick':'default'
       this.foldLabel.set(s.page==='strip'?'展开':'单行')
       actions().forEach(([label],i)=>this.labels[i].set(label))
+      // Leave the voice view in place while the glasses stream audio.
+      this.caption.set(s.voice)
+      const wasHearing=this.hearing
+      this.hearing=s.recordingNow
+      if (this.hearing && wasHearing) return
       this.frame.set([++this.serial])
-      if(this.quick!==quick) {
-        this.quick=quick
-        this.footer.set([quick])
+      if(this.bar!==bar || bar==='offer' && this.footer.get()[0]?.offer!==s.partial) {
+        this.bar=bar
+        this.footer.set([{bar,offer:s.partial,key:this.serial}])
       }
     }))
     this.container.registerSceneCleanup(()=>s.hidden('glasses'))
   }
   private content():UI {
-    if (s.voice) return speech()
+    if (s.voice) return speech(this.caption)
     if (s.page==='strip') return Space(164)
     if (s.page==='gear'||s.page==='relic'||s.page==='emblem') return equip(s.current,s.page)
     if (s.page==='plan') return plan(s.current)
@@ -223,15 +246,24 @@ export class GlassesScene extends UIScene {
     if (s.page==='compare' && s.preview) return compare(s.current,s.preview)
     return board(s.current)
   }
-  private action(index:number) {
+  private action(index:number,width:number) {
     return Row({align:'center',justify:'center'},[
       Text({str:this.labels[index],gravity:'center',maxLines:1})
-        .style({width:80,height:34,fontSize:20,textColor:bright}),
-    ]).style({width:80,height:36,borderRadius:8,focusable:true,background:{normal:0x071b11,focused:focus}})
+        .style({width,height:34,fontSize:20,textColor:bright}),
+    ]).style({width,height:36,borderRadius:8,focusable:true,background:{normal:0x071b11,focused:focus}})
       .onClick(()=>actions()[index][1]())
+  }
+  private liveControl() {
+    return Row({align:'center',justify:'center'},[
+      Text({str:this.live,gravity:'center',maxLines:1}).style({width:64,height:34,fontSize:19,textColor:green}),
+      ForEach(this.onAir,()=>Text({str:'停止',gravity:'center',maxLines:1})
+        .style({width:46,height:32,fontSize:19,textColor:black,background:green,borderRadius:6}),v=>v),
+    ]).style({width:112,height:36,borderRadius:8,focusable:true,background:{normal:low,focused:focus}})
+      .onClick(()=>mic[1]())
   }
   private quickBar() {
     const back=()=>s.show('board')
+    const space=282
     const small=(name:string|State<string>,run:()=>void)=>Row({align:'center',justify:'center'},[
       Text({str:name,gravity:'center',maxLines:1}).style({width:52,height:34,fontSize:20,textColor:bright}),
     ]).style({width:54,height:36,borderRadius:8,focusable:true,background:{normal:0x071b11,focused:focus}}).onClick(run)
@@ -239,21 +271,36 @@ export class GlassesScene extends UIScene {
       Row({align:'center',justify:'center'},[
         ForEach(this.frame,()=>{
           const kit=s.current.gear[s.slot]
-          if (!kit) return label(s.current.name+'  ·  '+s.current.board.length+(s.showingDiagram?'格':'人'),326,34,21,dim)
+          if (!kit) return label(s.current.name+'  ·  '+s.current.board.length+(s.showingDiagram?'格':'人'),space-4,34,20,dim)
           const items=kit[0]+'   '+kit[1].trim().split(/\s+/).join('  ')
           return Row({align:'center'},[
             label((s.slot+1)+'/'+s.current.gear.length,50,34,s.current.gear.length>9?16:18,green),
-            label(items,276,34,fit(items,276,21)),
-          ]).style({width:326,height:34})
+            label(items,space-54,34,fit(items,space-54,21,12)),
+          ]).style({width:space-4,height:34})
         },n=>n),
-      ]).style({width:330,height:36,borderRadius:8,focusable:true,background:{normal:low,focused:focus}})
+      ]).style({width:space,height:36,borderRadius:8,focusable:true,background:{normal:low,focused:focus}})
         .onClick(()=>s.current.gear.length>1?s.glance(s.slot+1):s.foldBoard()),
-      small(this.foldLabel,()=>s.foldBoard()),small('菜单',back),small('语音',()=>s.speak('glasses')),
+      small(this.foldLabel,()=>s.foldBoard()),small('菜单',back),this.liveControl(),
     ]).style({width:W,height:36})
   }
-  private controls() {
+  private controls(bar:Bar,offer:string) {
+    if (bar==='quick') return this.quickBar()
+    if (bar==='offer') return Row({justify:'between',align:'center'},[
+      Row({align:'center',justify:'center'},[
+        label('采用',48,34,19,green),
+        label(offer,264,34,fit(offer,264,20,12)),
+      ]).style({width:322,height:36,borderRadius:8,focusable:true,background:{normal:low,focused:focus}})
+        .onClick(()=>{if (s.partial===offer) s.usePartial()}),
+      Row({align:'center',justify:'center'},[
+        Text({str:'忽略',gravity:'center'}).style({width:60,height:34,fontSize:19,textColor:bright}),
+      ]).style({width:62,height:36,borderRadius:8,focusable:true,background:{normal:low,focused:focus}})
+        .onClick(()=>{if (s.partial===offer) s.dismissPartial()}),
+      this.liveControl(),
+    ]).style({width:W,height:36})
+    const width=bar==='voice'?80:74
     return Row({justify:'between',align:'center'},[
-      this.action(0),this.action(1),this.action(2),this.action(3),this.action(4),this.action(5),
+      this.action(0,width),this.action(1,width),this.action(2,width),this.action(3,width),this.action(4,width),
+      bar==='voice'?this.action(5,width):this.liveControl(),
     ]).style({width:W,height:36})
   }
   protected override buildContent():UI {
@@ -264,7 +311,7 @@ export class GlassesScene extends UIScene {
         ForEach(this.frame,()=>this.content(),n=>n),
       ]).style({width:W,height:164}),
       Space(7),
-      ForEach(this.footer,quick=>quick?this.quickBar():this.controls(),v=>v?1:0),
+      ForEach(this.footer,v=>this.controls(v.bar,v.offer),v=>v.key),
     ]).style({width:540,height:220,background:black})
   }
 }

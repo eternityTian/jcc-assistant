@@ -104,7 +104,8 @@ export function match(small:boolean,edit:()=>void,openCodes:()=>void,openPicker:
       button(quick?(s.page==='strip'?'展开棋盘':'单行出装'):'眼镜速览',
         ()=>quick?s.foldBoard():s.glance(0),ratio(.33),quick?sea:card,mint,40,small?14:15,'glasses'),
       button('选来牌',openPicker,ratio(.29),sea,mint,40,small?14:15,'hand'),
-      button('手机语音',()=>s.speak('phone'),ratio(.34),mint,ink,40,small?14:15,'mic'),
+      s.continuous?button('停止连听',()=>s.stopContinuous(),ratio(.34),mint,ink,40,small?14:15):
+        button('手机语音',()=>s.speak('phone'),ratio(.34),mint,ink,40,small?14:15,'mic'),
     ]).style({width:full}),
     Space(10),
     Row({justify:'between'},[
