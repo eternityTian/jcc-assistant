@@ -11,8 +11,8 @@ function equipment(g:Guide,i:number) {
   const [unit,items]=g.gear[i]
   const parts=items.split(/\s+/)
   const chips=parts.length===3 && parts.every(v=>v.length<=4)
-  const selected=s.page==='quick' && i===s.slot
-  const highlighted=s.page==='quick'?selected:i===0
+  const selected=s.glancing && i===s.slot
+  const highlighted=s.glancing?selected:i===0
   return Row({align:'center',justify:'between'},[
     line(unit,16,highlighted?gold:mint,ratio(.20)),
     chips?Row({align:'center',justify:'between'},[
@@ -59,7 +59,8 @@ function items(g:Guide,type:Loadout) {
     ]).style({width:full}):
       g.gear.length?Column({},[
         ForEach(g.gear,(_,i)=>equipment(g,i),([name])=>name),
-        Space(6),text(s.page==='quick'?'眼镜上选中装备条，按确认切换英雄。':'点装备行，可在眼镜同时查看站位和出装。',13,muted),
+        Space(6),text(s.page==='strip'?'眼镜只留一行出装，点装备行切换英雄。':
+          s.glancing?'按确认轮换英雄，点「单行」收起棋盘。':'点装备行，可在眼镜同时查看站位和出装。',13,muted),
       ]).style({width:full}):text('还没有装备，编辑阵容即可添加。',14,muted),
   ]).style({width:full})
 }
@@ -68,7 +69,7 @@ export function match(small:boolean,edit:()=>void,openCodes:()=>void,openPicker:
   const g=s.current
   const mode=s.page==='emblem'||s.page==='relic'?s.page:'gear'
   const starred=s.favorites.includes(g.id)
-  const quick=s.page==='quick'
+  const quick=s.glancing
   const kit=quick?s.slot:0
   const preview=quick && g.gear[kit]?{board:g.board,gear:[g.gear[kit],...g.gear.filter((_,i)=>i!==kit)]}:g
   return Column({},[
@@ -93,7 +94,8 @@ export function match(small:boolean,edit:()=>void,openCodes:()=>void,openPicker:
     ]).style({width:full,background:card,borderRadius:20,padding:{left:11,right:11,top:8,bottom:13}}),
     Space(16),
     Row({align:'center',justify:'between'},[
-      button(quick?'退出速览':'眼镜速览',()=>quick?s.show('board'):s.glance(0),ratio(.33),quick?sea:card,mint,40,small?14:15,'glasses'),
+      button(quick?(s.page==='strip'?'展开棋盘':'单行出装'):'眼镜速览',
+        ()=>quick?s.foldBoard():s.glance(0),ratio(.33),quick?sea:card,mint,40,small?14:15,'glasses'),
       button('选来牌',openPicker,ratio(.29),sea,mint,40,small?14:15,'hand'),
       button('手机语音',()=>s.speak('phone'),ratio(.34),mint,ink,40,small?14:15,'mic'),
     ]).style({width:full}),

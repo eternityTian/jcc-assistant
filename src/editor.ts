@@ -82,7 +82,8 @@ export class BuildEditor {
     else if (this.restored || this.initial!==this.signature()) { this.guard='cancel'; this.update() }
     else this.completed(false)
   }
-  private go(i:number) { this.tab=i; this.alert.set(''); this.update() }
+  private go(i:number) { this.tab=i; this.alert.set(''); this.stash(); this.update() }
+  private jump(phase:number) { this.phase=phase; this.stash(); this.update() }
   private save() {
     const clean=(v:string)=>v.trim().replace(/[\r\n\t]+/g,' ')
     const notes=this.notes.map(v=>clean(v.get()))
@@ -202,7 +203,7 @@ export class BuildEditor {
     return Column({},[
       Row({justify:'between'},[
         ForEach(['开局','前期','中期','后期','技巧'],(name,n)=>
-          button(name,()=>{ this.phase=n;this.update() },ratio(.19),i===n?sea:card,i===n?mint:soft,40,14),v=>v),
+          button(name,()=>this.jump(n),ratio(.19),i===n?sea:card,i===n?mint:soft,40,14),v=>v),
       ]).style({width:full}),
       Space(14),
       Row({justify:'between',align:'center'},[
@@ -210,7 +211,7 @@ export class BuildEditor {
       ]).style({width:full}),
       Space(8),input(this.notes[i],hint,38,3),Space(12),
       button(i===4?'回到开局':'下一段  ·  '+phases[i+1],
-        ()=>{ this.phase=(i+1)%phases.length;this.update() },full,card,mint),
+        ()=>this.jump((i+1)%phases.length),full,card,mint),
     ]).style({width:full})
   }
   private confirm() {

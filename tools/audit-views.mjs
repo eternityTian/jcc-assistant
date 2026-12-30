@@ -10,7 +10,7 @@ const app=await openLab()
 const click=label=>app.click(label,'glasses')
 const expect=async label=>checkDisplay(await app.see('glasses',label))
 const compact=s=>s.replace(/\s+/g,'')
-let boards=0,gears=0,notes=0,quick=0
+let boards=0,gears=0,notes=0,quick=0,strips=0
 
 async function audit(g) {
   await selectGuide(app,g)
@@ -40,6 +40,22 @@ async function audit(g) {
     quick++
     if(index<g.gear.length-1) await click(label)
   }
+  await click('单行')
+  for(let step=0;step<g.gear.length;step++) {
+    const i=(g.gear.length-1+step)%g.gear.length
+    const label=(i+1)+'/'+g.gear.length
+    const kit=g.gear[i].join(' ')
+    const strip=await expect(kit)
+    assert.deepEqual(strip.text,[label,kit,'展开','菜单','语音'])
+    for(const line of strip.lines.filter(row=>row.includes(' Text ')||row.includes(' [click]'))) {
+      const y=Number(line.match(/@\d+,(\d+)/)?.[1])
+      assert(y>=176,'单行模式占用上方视野 '+line)
+    }
+    strips++
+    if(step<g.gear.length-1) await click(label)
+  }
+  await click('展开')
+  checkBoard(await expect('单行'),g,false,true)
   await click('菜单')
   await click('运营')
   for(let i=0;i<phases.length;i++) {
@@ -59,5 +75,5 @@ try {
     console.log((index+1)+'/'+guides.length,g.name,'通过')
   }
   await selectGuide(app,guides[0])
-  console.log('已检查眼镜端 '+boards+' 次站位、'+gears+' 页装备与备选、'+quick+' 次速览、'+notes+' 段运营')
+  console.log('已检查眼镜端 '+boards+' 次站位、'+gears+' 页装备与备选、'+quick+' 次速览、'+strips+' 次单行、'+notes+' 段运营')
 } finally { await app.close() }

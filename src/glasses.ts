@@ -1,4 +1,4 @@
-import { Column, Row, Space, Text, UIScene, ForEach, state, type UI } from 'rapp'
+import { Column, Row, Space, Text, UIScene, ForEach, state, type State, type UI } from 'rapp'
 import { boardCell, phases, phaseText, session as s } from './session.ts'
 import { change } from './search.ts'
 import { carryChange, transfer } from './transfer.ts'
@@ -192,13 +192,15 @@ function actions():Action[] {
 export class GlassesScene extends UIScene {
   private readonly frame=state<number>([])
   private readonly footer=state<boolean>([])
+  private readonly foldLabel=state('单行')
   private quick?:boolean
   private serial=0
   private readonly labels=Array.from({length:6},()=>state(''))
   protected override onCreate() {
     super.onCreate()
     this.container.registerSceneCleanup(s.subscribe(()=>{
-      const quick=s.page==='quick'&&!s.voice
+      const quick=s.glancing&&!s.voice
+      this.foldLabel.set(s.page==='strip'?'展开':'单行')
       actions().forEach(([label],i)=>this.labels[i].set(label))
       this.frame.set([++this.serial])
       if(this.quick!==quick) {
@@ -210,6 +212,7 @@ export class GlassesScene extends UIScene {
   }
   private content():UI {
     if (s.voice) return speech()
+    if (s.page==='strip') return Space(164)
     if (s.page==='gear'||s.page==='relic'||s.page==='emblem') return equip(s.current,s.page)
     if (s.page==='plan') return plan(s.current)
     if (s.page==='list') return list()
@@ -225,23 +228,23 @@ export class GlassesScene extends UIScene {
   }
   private quickBar() {
     const back=()=>s.show('board')
-    const small=(name:string,run:()=>void)=>Row({align:'center',justify:'center'},[
-      Text({str:name,gravity:'center',maxLines:1}).style({width:74,height:34,fontSize:20,textColor:bright}),
-    ]).style({width:76,height:36,borderRadius:8,focusable:true,background:{normal:0x071b11,focused:focus}}).onClick(run)
+    const small=(name:string|State<string>,run:()=>void)=>Row({align:'center',justify:'center'},[
+      Text({str:name,gravity:'center',maxLines:1}).style({width:52,height:34,fontSize:20,textColor:bright}),
+    ]).style({width:54,height:36,borderRadius:8,focusable:true,background:{normal:0x071b11,focused:focus}}).onClick(run)
     return Row({justify:'between',align:'center'},[
       Row({align:'center',justify:'center'},[
         ForEach(this.frame,()=>{
           const kit=s.current.gear[s.slot]
-          if (!kit) return label('暂未记录装备',326,34,21,dim)
+          if (!kit) return label(s.current.name+'  ·  '+s.current.board.length+'人',326,34,21,dim)
           const items=kit[0]+'   '+kit[1].trim().split(/\s+/).join('  ')
           return Row({align:'center'},[
             label((s.slot+1)+'/'+s.current.gear.length,40,34,18,green),
             label(items,286,34,fit(items,286,21)),
           ]).style({width:326,height:34})
         },n=>n),
-      ]).style({width:342,height:36,borderRadius:8,focusable:true,background:{normal:low,focused:focus}})
-        .onClick(()=>s.current.gear.length>1?s.glance(s.slot+1):back()),
-      small('菜单',back),small('语音',()=>s.speak('glasses')),
+      ]).style({width:330,height:36,borderRadius:8,focusable:true,background:{normal:low,focused:focus}})
+        .onClick(()=>s.current.gear.length>1?s.glance(s.slot+1):s.foldBoard()),
+      small(this.foldLabel,()=>s.foldBoard()),small('菜单',back),small('语音',()=>s.speak('glasses')),
     ]).style({width:W,height:36})
   }
   private controls() {

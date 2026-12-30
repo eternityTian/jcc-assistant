@@ -21,6 +21,7 @@
     "invite": "bash tools/local.sh invite",
     "smoke": "node tools/smoke.mjs",
     "audit:views": "node tools/audit-views.mjs",
+    "audit:codes": "node tools/audit-codes.mjs",
     "test:voice": "node tools/test-speech.mjs",
     "data:check": "node tools/index-codes.mjs --check",
     "validate": "rapp check && rapp lint && tsc --noEmit && rapp build && rapp verify build/jcc-assistant.rpk",

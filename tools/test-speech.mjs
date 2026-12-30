@@ -14,7 +14,10 @@ const cases={
   late:['看后期。',['后期成型']],
   mirror:['镜像站位。',['还原']],
   quick:['护卫狗头速览。',['护卫狗头','狗头 泰坦 饮血 泰坦','菜单']],
+  glance:['护卫狗头站位和装备。',['护卫狗头','狗头 泰坦 饮血 泰坦','菜单']],
   next:['下一位。',['芬妮 鬼书 虚空杖 青龙刀','菜单']],
+  fold:['收起棋盘。',['狗头 泰坦 饮血 泰坦','展开','菜单']],
+  expand:['展开棋盘。',['护卫狗头','芬妮 鬼书 虚空杖 青龙刀','单行']],
   fallback:['爵士天使装备。',['爵士天使','核心装备','羊刀','法爆','巨杀']],
 }
 const key=process.argv[2]||'gear'
@@ -27,12 +30,16 @@ try {
   const existing=await app.read('glasses')
   if (existing.text.includes('语音搜索')) await app.click('返回','glasses')
   await app.click('对局')
-  if (key==='pivot' || key==='next') {
+  if (['pivot','next','fold','expand'].includes(key)) {
     await app.click('阵容库')
     await app.input('护卫狗头')
     await app.click('查找')
     await app.see('glasses','护卫狗头')
-    if(key==='next') await app.click('眼镜速览')
+    if(key!=='pivot') await app.click('眼镜速览')
+    if(key==='expand') {
+      await app.click('1/3','glasses')
+      await app.click('单行','glasses')
+    }
   }
   if (key==='mirror'&&(await app.read('glasses')).text.includes('还原')) await app.click('还原')
   if (key==='fallback') {
@@ -43,12 +50,16 @@ try {
   await app.see('glasses','手机正在听')
   const start=Date.now()
   const send=inject(pcm).then(()=>console.log('模拟器已接收合成音频'))
-  let last=''
+  let last='',arrived=0
   const observe=(async()=>{
     while(Date.now()-start<22000) {
       const view=await app.read('glasses')
       if (!view.text.includes('语音搜索')) {
-        assert(expected.every(t=>view.text.includes(t)),'识别后的页面不符合预期，标题为 '+view.text[0])
+        // Glasses content and its focus bar can arrive in separate render frames.
+        if (!arrived) arrived=Date.now()
+        const missing=expected.filter(t=>!view.text.includes(t))
+        if (missing.length && Date.now()-arrived<1000) { await delay(100); continue }
+        assert(!missing.length,'识别后的页面缺少 '+missing.join('、')+'，标题为 '+view.text[0])
         console.log('符合预期，眼镜显示 '+expected.join('、'))
         return
       }

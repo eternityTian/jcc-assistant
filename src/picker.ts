@@ -48,56 +48,59 @@ export class HandPicker {
             const on=this.held.includes(name)
             const size=(name.length>3?13:15)-(this.small?1:0)
             return Column({align:'center'},[
-              button(name,()=>this.toggle(name),ratio(.94),on?mint:card,on?ink:white,40,size),
+              button(name,()=>this.toggle(name),ratio(.94),on?mint:card,on?ink:white,this.small?37:40,size),
             ]).style({width:ratio(.2)})
           },name=>name),
-        ]).style({width:full,height:46}),i=>i),
+        ]).style({width:full,height:this.small?41:46}),i=>i),
     ]).style({width:full})
   }
   private selection(start:number) {
     return Row({align:'center'},[
       ForEach(this.held.slice(start,start+3),name=>Column({align:'center'},[
-        button(name+' ×',()=>this.toggle(name),ratio(.95),warm,gold,37,this.small?12:14),
+        button(name+' ×',()=>this.toggle(name),ratio(.95),warm,gold,this.small?30:37,this.small?12:14),
       ]).style({width:ratio(.333)}),v=>v),
-    ]).style({width:full,height:41})
+    ]).style({width:full,height:this.small?33:41})
   }
   private content():UI {
     const groups=groupsFor(this.active,s.current)
     const suggestions=this.count?handMatches(this.held,s.all):[]
     const first=suggestions[0]
-    const match=first?'匹配 '+first.hits.length+'/'+this.count+' 项   '+suggestions.slice(0,2).map(m=>m.guide.name).join('  ·  '):''
+    const sameScore=suggestions.slice(0,2).filter(m=>m.hits.length===first.hits.length)
+    const match=first?'匹配 '+first.hits.length+'/'+this.count+' 项   '+sameScore.map(m=>m.guide.name).join('  ·  '):''
     const tip=match||'按手里的英雄和装备推荐，可跨类别多选'
     const groupWidth=groups.length===2?.49:.19
+    const gap=this.small?6:12
+    const buttonHeight=this.small?44:48
     return Column({},[
       Row({align:'center',justify:'between'},[
         button('‹  返回',this.cancel,ratio(.23),card,soft,40,14),
         line('选来牌   '+this.count+' / '+handLimit,18,white,ratio(.49),'center'),
         button('清空',()=>{ this.held=[];this.hint='';this.update() },ratio(.23),card,muted,40,14),
       ]).style({width:full}),
-      Space(12),
+      Space(gap),
       Column({justify:'center'},[
         this.count?this.selection(0):line('还没选来牌',16,soft,full,'center'),
         this.count>3?this.selection(3):Space(0),
-        Space(6),
+        Space(this.small?2:6),
         line(this.hint||tip,this.small?12:14,this.hint?danger:first?mint:muted,full,'center'),
-      ]).style({width:full,height:136,background:card,padding:10,borderRadius:16}),
-      Space(12),
+      ]).style({width:full,height:this.small?98:136,background:card,padding:this.small?5:10,borderRadius:16}),
+      Space(gap),
       Row({justify:'between'},[
         ForEach([...handTabs],kind=>headerChip(kind,kind===this.active,()=>{
           this.active=kind; this.group=0; this.update()
         },ratio(.237)),v=>v),
       ]).style({width:full}),
       groups.length>1?Column({},[
-        Space(8),
+        Space(this.small?4:8),
         Row({justify:'between'},[
           ForEach(groups,(group,i)=>button(group.name,()=>{this.group=i;this.update()},
             ratio(groupWidth),i===this.group?sea:ink,i===this.group?mint:muted,37,14),g=>g.name),
         ]).style({width:full}),
       ]).style({width:full}):Space(0),
-      Space(8),this.choices(groups[this.group].values),Space(14),
+      Space(this.small?4:8),this.choices(groups[this.group].values),Space(this.small?6:14),
       Row({justify:'between'},[
-        button('找阵容',()=>this.search(false),ratio(.48),gold,ink,48,16),
-        button('看转阵',()=>this.search(true),ratio(.49),sea,mint,48,16),
+        button('找阵容',()=>this.search(false),ratio(.48),gold,ink,buttonHeight,16),
+        button('看转阵',()=>this.search(true),ratio(.49),sea,mint,buttonHeight,16),
       ]).style({width:full}),
       Space(10),
       text('从「'+s.current.name+'」转阵，确认后才会切换。',14,muted),

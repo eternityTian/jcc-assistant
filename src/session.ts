@@ -8,7 +8,7 @@ import { available, type Loadout } from './data/options.ts'
 import { cleanHand, handMatches, handMode } from './hand.ts'
 
 export const phases=['开局条件','前期过渡','中期搜牌','后期成型','实战技巧']
-export type Page='board'|'quick'|Loadout|'plan'|'list'|'compare'
+export type Page='board'|'quick'|'strip'|Loadout|'plan'|'list'|'compare'
 export type Filter='推荐'|'全部'|'收藏'|'自建'|'最近'|'转阵'
 type Write = (snapshot:string)=>Promise<void>
 export function phaseText(g:Guide, i:number) { return [g.when,...g.stages,g.tip][i] || '可在手机编辑这套阵容，补充本阶段思路' }
@@ -54,6 +54,7 @@ export class Session {
   get preview() { return this.list[this.compareIndex]?.guide }
   get recordingNow() { return this.recording!==undefined }
   get isPivot() { return this.filter==='转阵' }
+  get glancing() { return this.page==='quick'||this.page==='strip' }
   get total() { return Math.max(1,Math.ceil(this.list.length/3)) }
   get visible() { return this.list.slice(this.offset,this.offset+3) }
   get currentPage() { return 1 + this.offset/3 }
@@ -137,21 +138,22 @@ export class Session {
   }
   show(page:Page,phase=this.phase) {
     this.resetVoice()
-    if(page==='quick') this.slot=0
+    if(page==='quick'||page==='strip') this.slot=0
     this.page=resolvePage(page,this.current.id)
     this.phase=phase
     this.emit()
   }
-  glance(slot:number) {
+  glance(slot:number,collapsed=this.page==='strip') {
     const count=this.current.gear.length
     this.resetVoice()
     this.slot=count?(slot%count+count)%count:0
-    this.page='quick'
+    this.page=collapsed?'strip':'quick'
     this.emit()
   }
+  foldBoard() { this.glance(this.slot,this.page!=='strip') }
   toggleMirror() {
     this.mirror=!this.mirror
-    if(this.page==='quick') this.glance(this.slot)
+    if(this.glancing) this.glance(this.slot)
     else this.show('board')
   }
   favorite(id=this.data.active) {
@@ -255,15 +257,20 @@ export class Session {
     const s=input.trim().replace(/[。！？，、.?!,\s“”「」]/g,'').slice(0,80)
       .replace(/^(?:小雷|雷鸟|金铲铲助手|麻烦|请帮我|帮我|请|我想要|我要|我想)+/,'')
       .replace(/(前|中|后)(七|7|其|棋)(?=的|运营|思路|怎么|$)/,'$1期')
+      .replace(/狗[投头]诉了$/,'狗头速览')
+      .replace(/站位和装备|装备和站位|[速诉素塑苏][览揽兰蓝懒]|实战模式/g,'速览')
+      .replace(/单行(?:模式|出装|显示|装备)?|只看一行|收起棋盘|精简模式|缩成一行/g,'单行')
       .replace(/站为|战位|站味|占位/g,'站位').replace(/装被|装背|装配$/g,'装备')
       .replace(/转正$|转站$/g,'转阵')
     if (!s) return this.browse('全部')
+    if (this.glancing && /^(?:打开|切换到|切换|进入|看)?(?:单行|收起)$/.test(s)) return this.glance(this.slot,true)
+    if (this.glancing && /^(?:展开|展开棋盘|展开站位|恢复棋盘|速览)$/.test(s)) return this.glance(this.slot,false)
     if (/^(返回|回到站位|收起|返回站位|退出搜索|原阵容|返回原阵容|菜单|展开菜单|退出速览)$/.test(s)) return this.show('board')
-    if (this.page==='quick' && /^(上一|下一|上|下)(位|个|英雄|个英雄)$/.test(s))
+    if (this.glancing && /^(上一|下一|上|下)(位|个|英雄|个英雄)$/.test(s))
       return this.glance(this.slot+(s[0]==='上'?-1:1))
     if (/^(还原|还原站位|取消镜像)$/.test(s)) {
       this.mirror=false
-      return this.page==='quick'?this.glance(this.slot):this.show('board')
+      return this.glancing?this.glance(this.slot):this.show('board')
     }
     if (/^(翻转|左右翻转|换边|左右换边|镜像|切换镜像|镜像站位|站位镜像)$/.test(s)) return this.toggleMirror()
     if (/^(我的收藏|看收藏|收藏夹)$/.test(s)) return this.browse('收藏')
@@ -291,11 +298,10 @@ export class Session {
     }
     if (this.page==='compare' && /^(换成这套|选用|使用|切换|选这套|用这套|就这套|确认换阵)$/.test(s) && this.preview) return this.pick(this.preview)
     const phase = [/开局|起手|条件/,/前期|过渡|[二2]阶段/,/中期|搜牌|[三3]阶段/,/后期|成型|[四五45]阶段/,/细节|技巧|对位/].findIndex(re=>re.test(s))
-    const target:Page=/速览|速揽|速蓝|实战模式|站位和装备/.test(s)?'quick':/神器/.test(s)?'relic':/转职|纹章/.test(s)?'emblem':
+    const target:Page=/单行/.test(s)?'strip':/速览/.test(s)?'quick':/神器/.test(s)?'relic':/转职|纹章/.test(s)?'emblem':
       /装备|出装|怎么出|怎么给|怎么穿/.test(s)?'gear':phase>=0 || /运营|怎么[玩打]|思路/.test(s)?'plan':'board'
     const q=s.replace(/怎么转阵容?|可以转什么|转阵容|转阵|换阵|转什么|怎么转(?!职)|能转|想转|转哪套|帮我|给我|查一下|搜索|推荐|打开|看看|看一下|当前|这套|这个|站位|位置|出装|怎么出|怎么给|怎么穿|怎么[玩打]|运营|思路|开局|起手|条件|前期|过渡|中期|搜牌|后期|成型|[二三四五2345]阶段|细节|技巧|对位|阵容|可选|备选|神器|看什么|怎么办|怎么|给谁/g,'')
-      .replace(/进入|速览|速揽|速蓝|实战模式|装备(?!多)/g,'').replace(/^(?:请|看下|查看|看|查|找|搜|我要|我想|讲讲|说说|的)+|(?:的|一下|呢|吧|吗)+$/g,'')
-      .replace(/^和$/,'')
+      .replace(/进入|单行|速览|装备(?!多)/g,'').replace(/^(?:请|看下|查看|看|查|找|搜|我要|我想|讲讲|说说|的)+|(?:的|一下|呢|吧|吗)+$/g,'')
     const topic=q.replace(/(?:转职|纹章)$/,'').replace(/的$/,'')
     const isPivot=/转阵|换阵|转什么|怎么转(?!职)|能转|想转|转哪套/.test(s)
     if (isPivot) return this.browse('转阵',tokens(q).length||this.custom.some(g=>q.includes(g.name))?q:'')

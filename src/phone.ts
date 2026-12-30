@@ -31,6 +31,7 @@ export class PhoneScene extends UIScene {
   private tab:Tab='board'
   private rev=0
   private small=false
+  private short=false
   private previous=''
   private shell=''
   private displayed=''
@@ -43,7 +44,10 @@ export class PhoneScene extends UIScene {
     this.container.registerSceneCleanup(()=>this.editor?.dispose())
   }
   protected override onResize(size:Size) {
-    if (this.small!==(size.width<380)) {
+    const short=size.height<735
+    const refit=this.picking && this.short!==short
+    this.short=short
+    if (this.small!==(size.width<380) || refit) {
       this.small=size.width<380
       this.refresh()
     }
@@ -189,7 +193,7 @@ export class PhoneScene extends UIScene {
   private view():UI {
     if (this.editor) return this.editor.render(this.small)
     if (this.requested) return this.confirmDraft(this.requested)
-    if (this.picking) return this.picker.render(this.small)
+    if (this.picking) return this.picker.render(this.small||this.short)
     if (this.tab==='codes') {
       this.sharing=s.current.id
       return this.codes.render(this.small)
