@@ -205,3 +205,70 @@ test('自建容量、原位修改、删除和依赖清理',()=>{
   assert.throws(()=>s.save(old),/删除/)
   assert.equal(s.current.id,773)
 })
+test('速览轮换英雄，同步镜像，退出后回到站位菜单',()=>{
+  const s=local()
+  s.command('护卫狗头速览')
+  assert.equal(s.page,'quick')
+  assert.equal(s.slot,0)
+  s.command('下一位')
+  assert.equal(s.current.gear[s.slot][0],'芬妮')
+  s.command('镜像站位')
+  assert.equal(s.mirror,true)
+  assert.equal(s.slot,1)
+  assert.equal(s.page,'quick')
+  s.command('下一个英雄')
+  assert.equal(s.slot,2)
+  s.command('下一位')
+  assert.equal(s.slot,0)
+  s.command('上一位')
+  assert.equal(s.slot,2)
+  s.command('退出速览')
+  assert.equal(s.page,'board')
+  s.command('兄弟双膝')
+  assert.equal(s.current.id,775)
+  assert.equal(s.mirror,false)
+  assert.equal(s.slot,0)
+  s.command('看站位和装备')
+  assert.equal(s.page,'quick')
+  s.command('爵士天使中七')
+  assert.equal(s.current.id,783)
+  assert.equal(s.phase,2)
+  s.browse('转阵')
+  s.choose(0)
+  s.show('board')
+  s.show('plan')
+  assert.equal(s.phase,2)
+  assert(!search('护卫狗头').some(m=>m.guide.id===771))
+})
+
+test('中断编辑后，可恢复未提交的字段，仍显示原阵容，保存时才替换',async()=>{
+  let disk
+  const store=async raw=>{disk=raw}
+  const s=local(store)
+  s.save({...guides[1],id:0,name:'已保存'})
+  const savedId=s.current.id
+  const draft={
+    id:savedId,title:'待修改',traits:'6 护卫',board:[[1,'狗头'],[3,'烈娜塔']],
+    gear:['狗头 泰坦','',''],notes:['','','中期\n搜牌','',''],unit:'日女',tab:2,phase:2,
+  }
+  s.stash(draft)
+  await s.flush()
+  const next=new Session()
+  next.load(disk,store)
+  assert.equal(next.current.name,'已保存')
+  assert.deepEqual(next.current.board,guides[1].board)
+  assert.deepEqual(next.draft,draft)
+  for(const patch of [{tab:5},{phase:-1},{id:0.3},{id:-33},{board:[[33,'张三']]},{gear:['错误']},{notes:['1']},{unit:[]}]){
+    const obj=JSON.parse(disk)
+    obj.draft={...draft,...patch}
+    const clean=readProfile(JSON.stringify(obj))
+    assert.equal(clean.draft,undefined)
+    assert.equal(clean.custom.length,1)
+  }
+  next.save({...guides[0],name:'新阵容',id:savedId},true)
+  await next.flush()
+  assert.equal(next.draft,undefined)
+  assert.equal(readProfile(disk).draft,undefined)
+  assert.equal(next.current.name,'新阵容')
+  assert.equal(next.custom.length,1)
+})

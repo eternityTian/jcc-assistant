@@ -1,6 +1,7 @@
 import { Column, Row, Space, Text, UIScene, ForEach, state, type UI } from 'rapp'
 import { boardCell, phases, phaseText, session as s } from './session.ts'
 import { change } from './search.ts'
+import { carryChange, transfer } from './transfer.ts'
 import { brief, fit, itemRows, wrapPlan } from './fit.ts'
 import { available, options, loadoutLabels, type Loadout } from './data/options.ts'
 import type { Guide } from './model.ts'
@@ -29,7 +30,7 @@ function heading(title:string,detail:string) {
 
 function square(g:Guide, pos:number, mirror:boolean):UI {
   const hero=boardCell(g,pos,mirror)
-  const first=hero && g.gear[0]?.[0]===hero
+  const first=hero && g.gear[s.page==='quick'?s.slot:0]?.[0]===hero
   return Row({align:'center',justify:'center'},[
     hero ? Text({str:hero,gravity:'center',maxLines:1}).style({
       width:65,height:29,fontSize:hero.length>2?20:22,
@@ -89,7 +90,8 @@ function option(i:number) {
   const m=s.visible[i]
   const absolute=s.offset+i
   const name=m?.guide.name??''
-  const detail=m?(s.isPivot || s.query ? m.reason : m.guide.traits):''
+  const match=m&&s.hand.length && s.isPivot?m.hits.length+'/'+s.hand.length+'  ':''
+  const detail=m?(s.isPivot || s.query ? match+m.reason : m.guide.traits):''
   const width=name.length>7?185:156
   const other=488-26-width
   const summary=brief(detail,other/16)
@@ -101,7 +103,8 @@ function option(i:number) {
     background:{normal:black,focused:focus,disabled:black}}).onClick(()=>s.choose(absolute))
 }
 function list() {
-  const title=s.isPivot?'转阵 · '+brief(s.current.name,7):s.query?brief(s.query,10):s.filter+'阵容'
+  const title=s.isPivot?'转阵 · '+brief(s.current.name,7):
+    s.hand.length && s.query.length>10?'来牌  ·  '+s.hand.length+' 项':s.query?brief(s.query,10):s.filter+'阵容'
   return Column({},[
     heading(title, s.matches.length+' 套    '+s.currentPage+' / '+s.total),
     Space(4),
@@ -114,7 +117,20 @@ function list() {
 }
 function compare(g:Guide,to:Guide) {
   const {keep,add,drop}=change(g,to)
-  const content=[
+  const {kits,total,missing}=transfer(g,to)
+  const carry=to.gear[0]
+  const pos=carry?to.board.find(row=>row[1]===carry[0])?.[0]:undefined
+  const place=pos===undefined?'':(Math.floor(pos/7)+1)+' 排 '+(pos%7+1)+' 列'
+  const need=kits[0]?.need??[]
+  const extra=missing-need.length
+  const reuse=need.length?'主力缺 '+need.join(' ')+(extra?'   另缺 '+extra+' 件':''):
+    extra?'其他英雄需补 '+extra+' 件':total+' 件均可沿用'
+  const same=!add.length && !drop.length
+  const content=same&&carry?[
+    {label:'阵容',rows:[keep.length+' 人不变    '+carryChange(g,to)]},
+    {label:'站位',rows:[carry[0]+'  '+place+(need.length?'':'    '+carry[1])]},
+    {label:'装备',rows:[reuse]},
+  ]:[
     {label:'保留',rows:itemRows(keep.length?keep:['无共用棋子'])},
     {label:'换下',rows:itemRows(drop.length?drop:['无需下场'])},
     {label:'补上',rows:itemRows(add.length?add:['原班棋子，调整站位和出装'])},
@@ -169,19 +185,26 @@ function actions():Action[] {
     const modes=available(s.current.id)
     const next=modes[(modes.indexOf(s.page)+1)%modes.length]
     const cycle:Action=[loadoutLabels[next],()=>s.show(next)]
-    return [modes.length>1?cycle:choose,home,guide,pivot,fav,mic]
+    return [modes.length>1?cycle:choose,home,guide,['速览',()=>s.glance(0)],fav,mic]
   }
   return [choose,gear,guide,pivot,[s.mirror?'还原':'镜像',()=>s.toggleMirror()],mic]
 }
 export class GlassesScene extends UIScene {
   private readonly frame=state<number>([])
+  private readonly footer=state<boolean>([])
+  private quick?:boolean
   private serial=0
   private readonly labels=Array.from({length:6},()=>state(''))
   protected override onCreate() {
     super.onCreate()
     this.container.registerSceneCleanup(s.subscribe(()=>{
+      const quick=s.page==='quick'&&!s.voice
       actions().forEach(([label],i)=>this.labels[i].set(label))
       this.frame.set([++this.serial])
+      if(this.quick!==quick) {
+        this.quick=quick
+        this.footer.set([quick])
+      }
     }))
     this.container.registerSceneCleanup(()=>s.hidden('glasses'))
   }
@@ -200,6 +223,32 @@ export class GlassesScene extends UIScene {
     ]).style({width:80,height:36,borderRadius:8,focusable:true,background:{normal:0x071b11,focused:focus}})
       .onClick(()=>actions()[index][1]())
   }
+  private quickBar() {
+    const back=()=>s.show('board')
+    const small=(name:string,run:()=>void)=>Row({align:'center',justify:'center'},[
+      Text({str:name,gravity:'center',maxLines:1}).style({width:74,height:34,fontSize:20,textColor:bright}),
+    ]).style({width:76,height:36,borderRadius:8,focusable:true,background:{normal:0x071b11,focused:focus}}).onClick(run)
+    return Row({justify:'between',align:'center'},[
+      Row({align:'center',justify:'center'},[
+        ForEach(this.frame,()=>{
+          const kit=s.current.gear[s.slot]
+          if (!kit) return label('暂未记录装备',326,34,21,dim)
+          const items=kit[0]+'   '+kit[1].trim().split(/\s+/).join('  ')
+          return Row({align:'center'},[
+            label((s.slot+1)+'/'+s.current.gear.length,40,34,18,green),
+            label(items,286,34,fit(items,286,21)),
+          ]).style({width:326,height:34})
+        },n=>n),
+      ]).style({width:342,height:36,borderRadius:8,focusable:true,background:{normal:low,focused:focus}})
+        .onClick(()=>s.current.gear.length>1?s.glance(s.slot+1):back()),
+      small('菜单',back),small('语音',()=>s.speak('glasses')),
+    ]).style({width:W,height:36})
+  }
+  private controls() {
+    return Row({justify:'between',align:'center'},[
+      this.action(0),this.action(1),this.action(2),this.action(3),this.action(4),this.action(5),
+    ]).style({width:W,height:36})
+  }
   protected override buildContent():UI {
     this.setFocusWrapEnabled(true)
     return Column({align:'center'},[
@@ -208,9 +257,7 @@ export class GlassesScene extends UIScene {
         ForEach(this.frame,()=>this.content(),n=>n),
       ]).style({width:W,height:164}),
       Space(7),
-      Row({justify:'between',align:'center'},[
-        this.action(0),this.action(1),this.action(2),this.action(3),this.action(4),this.action(5),
-      ]).style({width:W,height:36}),
+      ForEach(this.footer,quick=>quick?this.quickBar():this.controls(),v=>v?1:0),
     ]).style({width:540,height:220,background:black})
   }
 }

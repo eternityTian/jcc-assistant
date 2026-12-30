@@ -9,9 +9,16 @@ const cases={
   board:['护卫狗头。',['护卫狗头','狗头','莉莉娅','镜像']],
   plan:['看中期。',['中期搜牌']],
   search:['我有狗头和泰坦。',['护卫狗头','匹配 狗头 泰坦']],
+  pivot:['转阵。',['转阵 · 护卫狗头','护卫芸阿娜']],
+  duo:['兄弟双西。',['兄弟双C','亚索','永恩']],
+  late:['看后期。',['后期成型']],
+  mirror:['镜像站位。',['还原']],
+  quick:['护卫狗头速览。',['护卫狗头','狗头 泰坦 饮血 泰坦','菜单']],
+  next:['下一位。',['芬妮 鬼书 虚空杖 青龙刀','菜单']],
+  fallback:['爵士天使装备。',['爵士天使','核心装备','羊刀','法爆','巨杀']],
 }
 const key=process.argv[2]||'gear'
-assert(Object.hasOwn(cases,key),'只可选择 gear、board、plan 或 search')
+assert(Object.hasOwn(cases,key),'可选 '+Object.keys(cases).join('、'))
 const [phrase,expected]=cases[key]
 const pcm=sample(phrase)
 const app=await openLab()
@@ -20,7 +27,19 @@ try {
   const existing=await app.read('glasses')
   if (existing.text.includes('语音搜索')) await app.click('返回','glasses')
   await app.click('对局')
-  await app.click('手机语音')
+  if (key==='pivot' || key==='next') {
+    await app.click('阵容库')
+    await app.input('护卫狗头')
+    await app.click('查找')
+    await app.see('glasses','护卫狗头')
+    if(key==='next') await app.click('眼镜速览')
+  }
+  if (key==='mirror'&&(await app.read('glasses')).text.includes('还原')) await app.click('还原')
+  if (key==='fallback') {
+    await app.click('语音','glasses')
+    await app.see('glasses','手机说')
+    await app.click('手机说','glasses')
+  } else await app.click('手机语音')
   await app.see('glasses','手机正在听')
   const start=Date.now()
   const send=inject(pcm).then(()=>console.log('模拟器已接收合成音频'))

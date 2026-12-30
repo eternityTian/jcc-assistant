@@ -5,9 +5,10 @@ import { match, comparison } from './match.ts'
 import { library, voicePanel } from './library.ts'
 import { CodeDesk } from './codes.ts'
 import { BuildEditor } from './editor.ts'
+import { HandPicker } from './picker.ts'
 import { startDraft } from './draft.ts'
-import { button, danger, full, gold, icon, ink, mint, muted, ratio, sea, text } from './palette.ts'
-import type { Custom } from './personal.ts'
+import { button, card, danger, full, gold, icon, ink, mint, muted, ratio, sea, text } from './palette.ts'
+import type { Custom, Draft } from './personal.ts'
 
 type Tab='board'|'library'|'codes'
 const labels:Record<Tab,string>={board:'对局',library:'阵容库',codes:'阵容码'}
@@ -18,7 +19,14 @@ export class PhoneScene extends UIScene {
   private scroll=scrollController()
   private readonly stack=navigationController({initialRoute:'home'})
   private readonly query=state('')
-  private readonly codes=new CodeDesk((g,name,code)=>this.edit(g,name,code),g=>this.accept(g))
+  private readonly codes=new CodeDesk((g,name,code)=>this.edit(g,name,code),(g,payload)=>this.accept(g,payload))
+  private readonly picker=new HandPicker(()=>this.closePicker(),(held,pivot)=>{
+    this.picking=false
+    s.matchHand(held,pivot)
+  })
+  private picking=false
+  private sharing=0
+  private requested?:Custom
   private editor?:BuildEditor
   private tab:Tab='board'
   private rev=0
@@ -44,7 +52,13 @@ export class PhoneScene extends UIScene {
     try { this.scroll.scrollTo(0) } catch { /* A new scene starts at the top. */ }
   }
   private sync() {
-    if (this.editor || this.tab==='codes') return
+    if (this.editor || this.requested) return
+    if (this.tab==='codes') {
+      if (s.current.id!==this.sharing) this.refresh()
+      return
+    }
+    if (this.picking && !s.voice) return
+    this.picking=false
     let tab:Tab='board'
     if (s.page==='list') {
       tab='library'
@@ -54,10 +68,10 @@ export class PhoneScene extends UIScene {
     this.refresh()
   }
   private refresh() {
-    const shell=this.editor?'edit':this.tab
+    const shell=this.editor?'edit':this.picking?'hand':this.requested?'confirm':this.tab
     const path=[shell,s.page,s.current.id,s.query,s.offset,s.filter,!!s.voice].join('|')
     const heading=(this.editor?'编辑阵容':'金铲铲助手')
-    const back=!!this.editor || this.tab!=='board' || s.page==='compare'||!!s.voice
+    const back=!!this.editor || !!this.requested || this.picking || this.tab!=='board' || s.page==='compare'||!!s.voice
     const target=this.editor?'draft':back?'secondary':'home'
     if (this.stack.current().name!==target) {
       if (target==='home') this.stack.reset('home')
@@ -79,6 +93,8 @@ export class PhoneScene extends UIScene {
     }
   }
   private select(tab:Tab) {
+    this.picking=false
+    this.requested=undefined
     if (tab==='codes') {
       if (s.voice) s.cancel()
       this.codes.reopen()
@@ -92,21 +108,54 @@ export class PhoneScene extends UIScene {
   }
   private back() {
     if (this.editor) this.editor.back()
+    else if (this.requested) { this.requested=undefined; this.refresh() }
+    else if (this.picking) this.closePicker()
     else if (s.voice) s.cancel()
     else if (s.page==='compare' && this.tab==='board') s.show('list')
     else this.select('board')
   }
-  private accept(g:Custom) {
-    if (g.id===0) s.save(g)
-    else s.pick(g)
+  private accept(g:Custom,payload?:string) {
+    if (payload) s.openCode(payload)
+    else s.save(g)
     this.codes.clear()
     this.tab='board'
     this.sync()
   }
-  private edit(g?:Custom,title?:string,code?:string) {
+  private openPicker() {
+    this.picker.enter()
+    this.picking=true
+    this.refresh()
+  }
+  private closePicker() {
+    this.picking=false
+    this.sync()
+  }
+  private resume() {
     const pending=s.draft
-    const base=pending?startDraft(s.custom.find(item=>item.id===pending.id)):startDraft(g,title,code)
-    if (pending) base.gameCode=pending.gameCode
+    if (!pending) return
+    const base=startDraft(s.custom.find(item=>item.id===pending.id))
+    base.gameCode=pending.gameCode
+    this.launchEditor(base,pending)
+  }
+  private edit(g?:Custom,title?:string,code?:string) {
+    const base=startDraft(g,title,code)
+    if (s.draft) {
+      if (base.id<0 && base.id===s.draft.id) return this.resume()
+      this.requested=base
+      this.refresh()
+    } else this.launchEditor(base)
+  }
+  private confirmDraft(next:Custom) {
+    return Column({},[
+      text('有未完成的草稿',22),Space(12),
+      text('继续编辑「'+(s.draft?.title||'未命名阵容')+'」，或放弃这份草稿再编辑「'+(next.name||'新阵容')+'」。',16,muted),
+      Space(18),button('继续旧草稿',()=>this.resume(),full,mint,ink),
+      Space(12),button('放弃旧草稿并继续',()=>{ s.stash(); this.launchEditor(next) },full,card,danger),
+      Space(12),button('返回',()=>this.back(),full,card,muted),
+    ]).style({width:full})
+  }
+  private launchEditor(base:Custom,pending?:Draft) {
+    this.requested=undefined
     this.editor=new BuildEditor(base,changed=>{
       this.editor?.dispose()
       this.editor=undefined
@@ -139,11 +188,16 @@ export class PhoneScene extends UIScene {
   }
   private view():UI {
     if (this.editor) return this.editor.render(this.small)
-    if (this.tab==='codes') return this.codes.render(this.small)
+    if (this.requested) return this.confirmDraft(this.requested)
+    if (this.picking) return this.picker.render(this.small)
+    if (this.tab==='codes') {
+      this.sharing=s.current.id
+      return this.codes.render(this.small)
+    }
     if (s.voice) return voicePanel()
-    if (this.tab==='library') return library(this.query,()=>this.select('codes'),this.small)
+    if (this.tab==='library') return library(this.query,()=>this.select('codes'),()=>this.openPicker(),this.small)
     if (s.page==='compare' && s.preview) return comparison(this.small,s.preview)
-    return match(this.small,()=>this.edit(s.current),()=>this.select('codes'))
+    return match(this.small,()=>this.edit(s.current),()=>this.select('codes'),()=>this.openPicker())
   }
   private scene():UI {
     this.scroll=scrollController()
@@ -153,15 +207,15 @@ export class PhoneScene extends UIScene {
         Column({},[
           ForEach(this.frame,()=>Column({},[
             s.warning?text(s.warning,14,danger):Space(0),
-            !this.editor && s.draft && !s.voice?Column({},[
-              button('继续编辑草稿  ·  '+(s.draft.title||'未命名阵容'),()=>this.edit(),full,sea,mint),
+            !this.editor && !this.requested && !this.picking && s.draft && !s.voice?Column({},[
+              button('继续编辑草稿  ·  '+(s.draft.title||'未命名阵容'),()=>this.resume(),full,sea,mint),
               Space(12),
             ]).style({width:full}):Space(0),
             this.view(),
           ]).style({width:full}),v=>v),
-        ]).style({width:full,padding:{top:14,left:18,right:18,bottom:24}}),
+        ]).style({width:full,padding:{top:14,left:18,right:18,bottom:20}}),
       ]).style({width:full,height:ratio(.927)}),
-    ]).style({width:full,height:full,background:ink})
+    ]).style({width:full,height:full,background:ink,padding:{bottom:48}})
   }
   protected override buildContent():UI {
     return Navigation({controller:this.stack,keepAliveDepth:0},{

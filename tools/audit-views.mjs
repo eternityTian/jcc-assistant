@@ -10,7 +10,7 @@ const app=await openLab()
 const click=label=>app.click(label,'glasses')
 const expect=async label=>checkDisplay(await app.see('glasses',label))
 const compact=s=>s.replace(/\s+/g,'')
-let boards=0,gears=0,notes=0
+let boards=0,gears=0,notes=0,quick=0
 
 async function audit(g) {
   await selectGuide(app,g)
@@ -30,6 +30,17 @@ async function audit(g) {
     assert.equal(compact(rendered),compact(desired.flat().join('')),g.name+' '+titles[type])
     gears++
   }
+  await click('速览')
+  for(const [index,[hero,items]] of g.gear.entries()) {
+    const label=(index+1)+'/'+g.gear.length
+    const glance=await expect(label)
+    checkBoard(glance,g,false,true)
+    assert(glance.text.includes(hero+' '+items),'速览装备不一致 '+g.name+' '+hero)
+    await app.see('phone','高亮 '+hero)
+    quick++
+    if(index<g.gear.length-1) await click(label)
+  }
+  await click('菜单')
   await click('运营')
   for(let i=0;i<phases.length;i++) {
     if (i) await click('下段')
@@ -48,5 +59,5 @@ try {
     console.log((index+1)+'/'+guides.length,g.name,'通过')
   }
   await selectGuide(app,guides[0])
-  console.log('已检查眼镜端 '+boards+' 次站位、'+gears+' 页装备与备选、'+notes+' 段运营')
+  console.log('已检查眼镜端 '+boards+' 次站位、'+gears+' 页装备与备选、'+quick+' 次速览、'+notes+' 段运营')
 } finally { await app.close() }

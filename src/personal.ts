@@ -26,8 +26,9 @@ export function shareID(code: string) {
   }
   return digits
 }
-export function gameShare(guide: Custom): string {
-  const known = codes.find(row=>row[1]===guide.id)
+export function gameShare(guide: Custom, preferred?:string): string {
+  const known = codes.find(row=>row[1]===guide.id && row[0]===preferred) ??
+    codes.find(row=>row[1]===guide.id)
   return known ? '【阵容码】#'+known[2]+'#'+known[0] : guide.gameCode ?? ''
 }
 export function exportBuild(g: Guide) {
@@ -78,7 +79,7 @@ function parseBuild(raw: string): Guide {
   return g
 }
 export type Decoded =
-  | { kind:'known', guide:Guide, title:string, local:boolean }
+  | { kind:'known', guide:Guide, title:string, local:boolean, payload:string }
   | { kind:'custom', guide:Guide }
   | { kind:'unknown', title:string, gameCode:string }
   | { kind:'invalid', message:string }
@@ -107,9 +108,9 @@ export function decode(input: string, custom: Custom[]=[]): Decoded {
   if (!id || !validText(title,60)) return {kind:'invalid',message:'没认出这条码，请检查是否完整复制了 S19 阵容码'}
   const row=codes.find(x=>x[0]===code)
   const guide=row && guides.find(g=>g.id===row[1])
-  if (row && guide) return {kind:'known',guide,title:row[2],local:false}
+  if (row && guide) return {kind:'known',guide,title:row[2],local:false,payload:code}
   const saved=custom.find(g=>g.gameCode && extract(g.gameCode).code===code)
-  if (saved) return {kind:'known',guide:saved,title:saved.name,local:true}
+  if (saved) return {kind:'known',guide:saved,title:saved.name,local:true,payload:code}
   return {kind:'unknown', title:title.split(/[-·]/).pop()?.slice(0,10) || '', gameCode:title ? '【阵容码】#'+title+'#'+code : code}
 }
 
@@ -146,6 +147,8 @@ export interface Profile {
   history: number[]
   custom: Custom[]
   draft?: Draft
+  // Only a verified, preinstalled ID can be a preferred variant.
+  variants?: Record<number,string>
 }
 export function readProfile(raw: string | null): Profile {
   const clean: Profile = {active:guides[0].id, favorites:[], history:[], custom:[]}
@@ -157,12 +160,19 @@ export function readProfile(raw: string | null): Profile {
     if (!item || !Number.isSafeInteger(item.id) || item.id>=0 || ids.has(item.id)) continue
     try {
       validate(item)
-      if (typeof item.gameCode!=='string' || !extract(item.gameCode).id) delete item.gameCode
+      const data=typeof item.gameCode==='string'?decode(item.gameCode,clean.custom):undefined
+      if (data?.kind==='unknown') item.gameCode=data.gameCode
+      else delete item.gameCode
       clean.custom.push(item)
       ids.add(item.id)
     } catch { /* An incompatible entry must not hide unrelated valid builds. */ }
   }
   if (ids.has(obj.active)) clean.active=obj.active
+  if (obj.variants && typeof obj.variants==='object') {
+    for (const [payload,id] of codes) {
+      if (obj.variants[id]===payload) (clean.variants??={})[id]=payload
+    }
+  }
   const draft=recovered(obj.draft)
   if (draft && (!draft.id || ids.has(draft.id))) clean.draft=draft
   for (const key of ['favorites','history'] as const) {

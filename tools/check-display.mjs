@@ -14,7 +14,7 @@ export function checkDisplay(view) {
   }
   return view
 }
-export function checkBoard(view,g,mirror=false) {
+export function checkBoard(view,g,mirror=false,quick=false) {
   checkDisplay(view)
   assert.equal(view.text[0],g.name)
   const units=view.lines.filter(line=>line.includes(' Text "') && line.includes(' 65x29'))
@@ -26,7 +26,7 @@ export function checkBoard(view,g,mirror=false) {
     const [x,y]=[17+68*(pos%7)+34*(row%2),43+32*row]
     assert(units.some(line=>line.includes('Text "'+hero+'" @'+x+','+y+' ')),g.name+' 的 '+hero+' 应在第 '+(pos+1)+' 格')
   }
-  assert(view.text.includes(mirror?'还原':'镜像'))
+  assert(view.text.includes(quick?'菜单':mirror?'还原':'镜像'))
 }
 export async function checkIdle(app) {
   const glass=await app.read('glasses')

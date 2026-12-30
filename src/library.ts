@@ -25,7 +25,8 @@ function result(m:Match,index:number) {
       Space(6),
       line(s.isPivot?m.reason:info,14,s.isPivot?mint:soft),
       Space(5),
-      line(!s.isPivot&&s.query&&m.hits.length?m.reason:g.traits || g.board.length+' 名英雄',13,s.query&&!s.isPivot?mint:muted),
+      s.hand.length?text('符合 '+m.hits.length+'/'+s.hand.length+' 项   '+m.hits.join('  '),13,s.isPivot?soft:mint):
+        line(!s.isPivot&&s.query&&m.hits.length?m.reason:g.traits || g.board.length+' 名英雄',13,s.query&&!s.isPivot?mint:muted),
     ]).style({width:full,padding:14,background:active?0x1a3238:card,borderRadius:16}).onClick(()=>s.choose(index)),
     Space(10),
   ]).style({width:full})
@@ -41,12 +42,13 @@ function pager(start:number) {
     button('下一页',()=>s.go((start+6)%(n*6)),ratio(.32),panel,white,40,14),
   ]).style({width:full})
 }
-export function library(draft:State<string>,openCodes:()=>void,small:boolean) {
+export function library(draft:State<string>,openCodes:()=>void,openPicker:()=>void,small:boolean) {
   const ctrl=textFieldController()
   const run=()=>{
     void ctrl.blur().catch(()=>{})
     const q=draft.get().trim()
-    if (s.isPivot) s.browse('转阵',q)
+    if (s.hand.length && q===s.query) s.matchHand(s.hand,s.isPivot)
+    else if (s.isPivot) s.browse('转阵',q)
     else if (q) s.command(q)
     else s.browse('全部')
   }
@@ -54,13 +56,15 @@ export function library(draft:State<string>,openCodes:()=>void,small:boolean) {
   const set=s.matches.slice(start,start+6)
   return Column({},[
     Row({justify:'between',align:'center'},[
-      input(draft,s.isPivot?'按来牌筛选转阵候选':'英雄、装备、羁绊或口令',80,1,ctrl,run,ratio(.78)),
+      input(draft,s.isPivot?'按来牌筛选转阵候选':'如「狗头和泰坦」「看中期」',80,1,ctrl,run,ratio(.78)),
       button('查找',run,ratio(.20),gold,ink,48),
     ]).style({width:full}),
     Space(10),
     Row({align:'center',justify:'between'},[
-      line(s.isPivot?'比较 '+s.current.name:'试试「狗头和泰坦」「看中期」',small?12:13,muted,ratio(.65)),
-      button('手机语音',()=>{void ctrl.blur().catch(()=>{});s.speak('phone')},ratio(.34),mint,ink,40,14,'mic'),
+      button(s.hand.length?'调整来牌  ·  '+s.hand.length+' 项':'选来牌',()=>{
+        void ctrl.blur().catch(()=>{});openPicker()
+      },ratio(.48),sea,mint,42,small?14:15,'hand'),
+      button('手机语音',()=>{void ctrl.blur().catch(()=>{});s.speak('phone')},ratio(.49),mint,ink,42,15,'mic'),
     ]).style({width:full}),
     Space(14),
     s.isPivot?Row({justify:'between'},[
@@ -72,7 +76,8 @@ export function library(draft:State<string>,openCodes:()=>void,small:boolean) {
     ]).style({width:full}),
     Space(14),
     Row({justify:'between',align:'center'},[
-      line(s.query?(s.isPivot?'转阵  ':'搜索  ')+s.query:s.isPivot?'按共用棋子与装备推荐':labels[s.filter],15,white,ratio(.70)),
+      line(s.hand.length?(s.isPivot?'从 '+s.current.name+' 转阵':'按来牌匹配度排序'):
+        s.query?(s.isPivot?'转阵  ':'搜索  ')+s.query:s.isPivot?'从 '+s.current.name+' 转阵':labels[s.filter],15,white,ratio(.72)),
       line(s.matches.length+' 套',14,muted,ratio(.27),'end'),
     ]).style({width:full,height:28}),
     Space(8),

@@ -1,12 +1,13 @@
 import type { Guide } from './model.ts'
 import { guides, featured } from './catalog.ts'
 import { options, type Loadout } from './data/options.ts'
+import { transfer } from './transfer.ts'
 
 // Alias forms include colloquial names and common zh-CN speech recognition variants.
 const aliases: Record<string,string[]> = {
   狗头:['内瑟斯','狗投','狗头人','沙漠死神'], 天使:['凯尔','凯儿'], 亚索:['压缩','亚锁','亚瑟'],
   永恩:['永恩恩','永恩儿','永嗯','咏恩'], 盖伦:['盖轮','盖仑','盖论','德玛'],
-  兄弟双C:['兄弟双西','兄弟双希','兄弟双吸','兄弟双期','兄弟双溪','永恩兄弟','永恩双c'],
+  兄弟双C:['兄弟双西','兄弟双希','兄弟双吸','兄弟双期','兄弟双溪','兄弟双膝','永恩兄弟','永恩双c'],
   蔷薇双C:['蔷薇双西'], 卡奇九五:['卡奇','卡其九五'], 卡史九五:['卡史','卡使九五'],
   心钢月男:['七钢月男','7钢月男','心刚月男','心之钢月男'], 月卡九五:['月男九五','月卡95'],
   凯南专属:['他是电他是光','电光凯南','专属凯南'], 主唱艾希:['芬妮艾希','艾希芬妮','主唱寒冰'],
@@ -28,21 +29,23 @@ const aliases: Record<string,string[]> = {
   卡莎:['卡沙'], 璐璐:['露露'], 大龙:['纳什男爵'], 真伤:['真实伤害'], 五杀:['五杀乐队','5杀','误杀'],
   编舞:['编舞师'], 迅击:['迅捷','迅击鼓手'], 爵士:['爵士乐','绝世','爵式'], 爵士天使:['爵士天使2.0','爵士天使二点零'],
   羊刀:['羊叨','阳刀','杨刀','鬼索','鬼索的狂暴之刃'], 泰坦:['泰坦的坚决','泰坦坚决','泰坦之力'],
-  饮血:['饮血剑','饮血刀'], 无尽:['无尽之刃'], 法爆:['法暴','法宝','珠光护手'],
-  轻语:['最后的轻语'], 巨杀:['巨人杀手'], 板甲:['石像鬼','石像鬼石板甲'], 血手:['斯特拉克'],
+  饮血:['饮血剑','饮血刀','汲取剑'], 无尽:['无尽之刃'], 法爆:['法暴','法宝','珠光护手'],
+  轻语:['最后的轻语'], 巨杀:['巨人杀手','巨人捕手'], 板甲:['石像鬼','石像鬼石板甲'], 血手:['斯特拉克'],
   蓝霸符:['蓝buff','蓝霸服','蓝巴福'], 大天使:['大天使之杖'], 夜刃:['夜之锋刃'],
   物理:['物理装','ad装'], 法系:['法装','法强装','ap装','大棒多'], 九五:['95','九伍'],
   离子:['离子火花'], 七离子:['7离子'], 合奏十七:['合奏2.0','合奏17','合奏十七2.0'],
-  投机者:['投机者之刃','投机之刃','投机者之任'], 死舞:['死亡之舞','死武'],
+  投机者:['投机者之刃','投机之刃','投机者之任'], 死舞:['死亡之舞','死亡之蔑','死武'],
   没羊刀:['没有羊刀','无羊刀','做不出羊刀','没攻速','没有攻速'], 弓:['反曲弓','攻速弓','攻速'],
   大剑:['暴风大剑','大剑多'], 大棒:['无用大棒'], 水滴:['眼泪','女神之泪'], 连指:['连指手套'],
-  收集者:['收集者之刃'], 烁刃:['烁刃','硕刃'], 卢登:['卢登的激荡'], 光盾:['光盾徽章'], 金丹:['金蛋神器'],
+  收集者:['收集者之刃','金币收集者'], 烁刃:['纳沃利烁刃','硕刃'], 卢登:['卢登的激荡'], 光盾:['光盾徽章'], 金丹:['金蛋神器'],
   五杀铁男:['5杀铁男','五杀铁南'],
   霞:['逆羽'], 风女:['迦娜'], 赛娜:['塞纳','塞娜','赛纳'], 德莱文:['德莱闻','德莱纹'],
   莉莉娅:['莉莉亚','丽丽娅','莉莉雅','莉莉丫'], 凯隐:['凯影','凯瘾'], 瑟提:['瑟题','腕豪'],
   吸血鬼:['弗拉基米尔'], 佛耶戈:['破败王','佛爷戈','佛爷哥','佛耶哥'], 妮蔻:['妮扣','妮寇'],
-  科技枪:['科技枪刃'], 青龙刀:['朔极之矛'], 鬼书:['莫雷洛秘典'], 冕卫:['免卫','冕位'], 偷偷:['窃贼手套'],
-  正义:['正义之手'], 杀人剑:['死亡之刃'], 狂徒:['狂徒铠甲'],
+  科技枪:['科技枪刃','海克斯科技枪刃'], 青龙刀:['朔极之矛'], 鬼书:['莫雷洛秘典'], 冕卫:['免卫','冕位'], 偷偷:['窃贼手套','秘法手套'],
+  正义:['正义之手'], 杀人剑:['死亡之刃','锐利之刃'], 狂徒:['狂徒铠甲'], 海妖:['海妖之怒'],
+  护臂:['探索者的护臂'], 巨九:['巨型九头蛇'], 头盔:['适应性头盔'], 振奋:['振奋盔甲'], 日炎:['日炎斗篷'],
+  猴子:['孙悟空','悟空'], 鳄鱼:['雷克顿'], 岩雀:['塔莉垭'], 烬:['戏命师'], 努努:['努努和威朗普'],
 }
 
 // These artifact paths come from 林小北 #395 and the individual guide notes.
@@ -84,6 +87,7 @@ const ordered = [...terms.keys()].sort((a,b)=>b.length-a.length)
 
 function normalize(s: string) {
   return fold(s).replace(/95/g,'九五').replace(/真实伤害/g,'真伤').replace(/心之刚|心刚|心钢/g,'心之钢')
+    .replace(/(兄弟|蔷薇|德佛)双[西希溪膝吸喜]/g,'$1双c')
     .replace(/绝世|爵式|爵士乐/g,'爵士').replace(/护胃|护位/g,'护卫').replace(/2星安妮/g,'二星安妮')
     .replace(/转职/g,'转').replace(/编舞师转/g,'编舞转')
 }
@@ -199,15 +203,18 @@ const lanes: Record<number, number[]> = {
   760:[775,759], 771:[775,760], 39713:[748,780], 38914:[748,39713], 763:[773,766],
 }
 export function pivots(current: Guide, pool: Guide[], query = ''): Match[] {
-  const gear = current.gear.flatMap(([,items])=>items.split(' '))
-  const candidates = search(query,pool).filter(m=>m.guide.id!==current.id)
+  return rankPivots(current,search(query,pool))
+}
+export function rankPivots(current:Guide, matches:Match[]):Match[] {
+  const candidates = matches.filter(m=>m.guide.id!==current.id)
   for (const m of candidates) {
     const next = m.guide
     const {keep,add} = change(current,next)
-    const used = new Set(next.gear.flatMap(([,items])=>items.split(' ')).filter(item=>gear.includes(item)))
+    const {reusable} = transfer(current,next)
     const lane = lanes[current.id]?.indexOf(next.id) ?? -1
-    m.score += keep.length*3 + used.size + (lane<0 ? 0 : 29-lane*6)
-    m.reason = '保留'+keep.length+'人  '+(add.length ? '补 '+add.slice(0,3).join(' ') : '调整站位与装备')
+    m.score += keep.length*3 + reusable + (lane<0 ? 0 : 29-lane*6)
+    const detail=next.gear[0]?.[0]?'主力 '+next.gear[0][0]:'调整站位'
+    m.reason = '保留'+keep.length+'人  '+(add.length ? '补 '+add.slice(0,3).join(' ') : detail)
   }
   return candidates.sort((a,b)=>b.score-a.score)
 }

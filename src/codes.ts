@@ -2,7 +2,7 @@ import { Column, ForEach, Row, Space, clipboard, state, textFieldController, typ
 import { session as s } from './session.ts'
 import { codes } from './data/codes.ts'
 import { search } from './search.ts'
-import { decode, exportBuild, gameShare, maxShareLength, type Custom, type Decoded } from './personal.ts'
+import { decode, exportBuild, maxShareLength, type Custom, type Decoded } from './personal.ts'
 import { button, card, danger, full, gold, grid, ink, input, line, mint, muted, panel, ratio, rule, sea, section, soft, text, white } from './palette.ts'
 
 type Edit=(guide?:Custom,title?:string,code?:string)=>void
@@ -17,9 +17,9 @@ export class CodeDesk {
   private busy=false
   private controller=textFieldController()
   private readonly edit:Edit
-  private readonly accept:(g:Custom)=>void
+  private readonly accept:(g:Custom,payload?:string)=>void
 
-  constructor(edit:Edit,accept:(g:Custom)=>void) {
+  constructor(edit:Edit,accept:(g:Custom,payload?:string)=>void) {
     this.edit=edit
     this.accept=accept
   }
@@ -98,7 +98,7 @@ export class CodeDesk {
       Row({justify:'between'},[
         button(r.kind==='custom'?'先编辑':'复制并编辑',()=>this.edit(g,g.name,''),ratio(.46)),
         button(r.kind==='custom'?'保存并使用':'打开阵容',()=>{
-          try { this.accept(g) }
+          try { this.accept(g,r.kind==='known'?r.payload:undefined) }
           catch(e) { this.feedback.set(e instanceof Error?e.message:'保存失败') }
         },ratio(.51),gold,ink),
       ]).style({width:full}),
@@ -106,7 +106,7 @@ export class CodeDesk {
   }
   render(small:boolean) {
     const g=s.current
-    const share=gameShare(g)
+    const share=s.share
     this.controller=textFieldController()
     return Column({},[
       section('导入阵容码','已收录 '+codes.length+' 个编号'),
