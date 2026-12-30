@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>金铲铲助手隐私保护指引</title>
+<meta name="description" content="金铲铲助手 · 隐私保护指引。由独立开发者志鸿提供。">
+<style>
+:root{color-scheme:light;--bg:#f4f6f4;--ink:#122e29;--sub:#506661;--teal:#006755;--line:#d6e1dc;--sheet:#fff;--soft:#e8f4ee}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;-webkit-font-smoothing:antialiased}
+a{color:var(--teal);text-underline-offset:4px;overflow-wrap:anywhere}
+a:focus-visible{outline:3px solid #ab7600;outline-offset:3px}
+header,main,footer{max-width:860px;margin:0 auto}
+header,footer{padding:25px 10px;display:flex;align-items:center;justify-content:space-between;gap:15px;flex-wrap:wrap}
+header b{font-size:21px;letter-spacing:.02em}
+nav{display:flex;gap:6px}
+nav a{text-decoration:none;font-size:15px;padding:11px 14px;line-height:1.4;display:inline-block;border-radius:9px}
+nav a[aria-current]{font-weight:600;background:var(--teal);color:#fff}
+main{background:var(--sheet);border:1px solid var(--line);border-radius:22px;padding:clamp(22px,6vw,64px)}
+h1{margin:0 0 12px;letter-spacing:-.025em;line-height:1.35;font-size:clamp(26px,4.4vw,36px)}
+h2{margin:36px 0 16px;font-size:21px;line-height:1.5;border-top:1px solid var(--line);padding-top:29px}
+p{font-size:17px;line-height:1.95;margin:14px 0;overflow-wrap:anywhere}
+strong{font-weight:650;color:var(--teal)}
+.meta,footer{color:var(--sub);font-size:14px}
+.meta{margin:0 0 28px}
+.contact{margin:32px 0 0;background:var(--soft);border-radius:12px;padding:18px 22px;font-size:16px}
+footer{padding-bottom:42px}
+@media(max-width:910px){body{padding:0 18px}}
+@media(max-width:525px){body{padding:0 12px}header,footer{padding:19px 8px}header b{font-size:18px}nav a{font-size:14px;padding:10px 8px}nav{gap:3px}main{padding:25px 18px;border-radius:16px}h2{margin:29px 0 14px;padding-top:23px;font-size:19px}p{font-size:16px}.contact{padding:14px}}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#101d1b;--sheet:#162522;--ink:#eff8f5;--sub:#b1c6bf;--teal:#83e5c6;--line:#344b44;--soft:#223933}nav a[aria-current]{color:#11271f}}
+@media print{header,footer,.contact{display:none}body,main{padding:0;color:#000;background:#fff;border:0}p{font-size:11pt}h2{break-after:avoid}a,strong{color:#000}}
+</style>
+</head>
+<body>
+<header id="top"><b>金铲铲助手</b><nav aria-label="文档切换"><a href="index.html" aria-current="page">隐私保护指引</a><a href="terms.html">用户协议</a></nav></header>
+<main>
+<h1>金铲铲助手隐私保护指引</h1>
+<p class="meta">更新于 2026 年 12 月 31 日</p>
+<p>我叫志鸿，是「金铲铲助手」的开发者。你可以直接查看阵容、站位、装备和运营建议，不必开启麦克风、读取剪贴板或导入图片。本指引说明这个 RApp 处理哪些信息，以及你可以怎样控制它们。</p>
+<h2>一、哪些操作会用到你的信息</h2>
+<p><strong>查看与编辑。</strong> 为了下次继续使用，助手会在雷鸟宿主分配的本机应用存储里记录当前阵容、最近选用的至多 10 套阵容编号、收藏、选用的攻略版本、最多 40 套自建阵容和一份编辑草稿。自建内容可能包含名称、棋子、站位、装备、攻略文字及你主动关联的阵容编号。编辑时会自动保存草稿。查找和来牌匹配在本机完成。</p>
+<p><strong>语音与麦克风。</strong> 只有你点选语音功能后，助手才会通过雷鸟宿主请求对应音源。眼镜「语音」和手机「手机连听」会连续接收多句话，匹配成功后仍会继续，音频短暂中断时会尝试重新连接。点「停止」或退出眼镜端助手可停止连听。使用手机连听时，离开手机端助手也会停止。手机「手机语音」只听一轮。你可以随时拒绝麦克风权限，改用点选或文字输入。请勿在未经同意的情况下收录他人谈话。</p>
+<p><strong>雷鸟宿主的语音服务会处理声音并返回转写结果，可能需要联网。</strong> 助手只使用返回的文字查询阵容和处理追问，不自行录制、留存音频或提取声纹。手机在相应页面可短暂显示最近一句转写，最多约 10 秒。连听中断时，眼镜可能提供最长约 8 秒的片段确认，未确认的片段不会执行查询。查询词和来牌可能在当前结果页继续显示。请避免口述个人隐私。识别原文不会写入助手的持久存储或运行日志。</p>
+<p><strong>剪贴板。</strong> 点「从剪贴板导入」时才会读取当前文本来解析阵容码。点复制按钮才会把所选分享内容写入系统剪贴板。拒绝权限后仍可手动输入或粘贴。复制的助手码可含自建名称和攻略文字，请先检查再分享。系统剪贴板的保留和跨设备同步受你的系统设置控制。</p>
+<p><strong>选择图片。</strong> 只有你通过系统选择器选定的一张图片用于本机棋盘识别。助手不扫描相册或游戏画面。导入的临时副本会在处理结束时清理，预览结束后释放用于对照的画面，原图不会被修改。进入编辑后，识别出的阵容信息可成为本机草稿，确认保存后才加入自建阵容。请优先选择只包含棋盘的图片。</p>
+<p><strong>邮件反馈。</strong> 如果你主动发邮件联系我，我会收到你的联系地址、正文和你选择的附件，仅用于回复、排查问题和处理请求。请勿发送登录凭据、验证码、私钥或包含无关个人信息的截图。</p>
+<h2>二、保存地点、期限和安全</h2>
+<p>阵容资料保存在设备上的 RApp 本地存储，直至你修改、删除、记录被替换或清除相应应用数据。最近记录达到上限时会替换最早一项。你可以取消收藏、编辑或删除自建阵容，在编辑页明确放弃草稿。清除应用数据前请自行导出需要保留的阵容。</p>
+<p>助手不设开发者运营的业务服务器。反馈邮件经你和收件人所用的邮件服务处理，处理地点可能因服务商而异。处理请求完成后，我会在不再需要时删除或匿名化邮件中的个人信息，法律另有保存要求的除外。我会限制对反馈资料的访问，不把它用于营销。</p>
+<h2>三、使用目的与选择</h2>
+<p>数据只用于上述功能。你可以通过手机系统或雷鸟应用的授权设置撤回相关权限。关闭语音不影响手动查找，取消选图不影响已保存的阵容。助手不要求提供游戏账号、密码或对局记录，不读取游戏进程，不自动操作游戏。</p>
+<h2>四、共享、转让和公开披露</h2>
+<p>助手不会向开发者服务器上传相册、剪贴板、阵容或语音，不接入广告或行为追踪服务。主动复制、分享或发邮件是你作出的选择。除你授权或法律要求的情形外，我不会对外提供、出售、转让或公开披露你的个人信息。</p>
+<h2>五、平台能力与第三方服务</h2>
+<p>雷鸟创新技术（深圳）有限公司及其关联方提供雷鸟 AI 眼镜应用和 RayNeo RApp 运行环境，负责手机与眼镜显示、存储、语音识别、文件选择和剪贴板等系统能力。开启语音时，雷鸟处理<strong>语音</strong>并返回转写结果。若你通过系统助手发起查询，宿主可将查询文字交给本应用，应用返回是否展示、页面类型和是否找到结果等状态。助手没有另接语音、图像识别或大模型服务。</p>
+<p>关于宿主账号、设备连接、语音处理、保存期限及可能涉及的跨境处理，请查阅<a href="https://rayneo.cn/xr-richtex/?parentTag=venusPrivacyAgreement&amp;tag=20260713_zh" rel="noreferrer">雷鸟创新智能眼镜隐私保护指引</a>及宿主的最新权限提示。雷鸟隐私联系邮箱为 <a href="mailto:privacy@rayneo.com">privacy@rayneo.com</a>。</p>
+<h2>六、查询、更正和删除</h2>
+<p>你可在应用内查看、复制、更正和删除自建阵容，或在设备支持时清除对应应用数据。助手不提供独立账号。若需要查阅、更正、复制或删除发给我的个人信息，撤回同意或了解具体处理方式，请通过下方邮箱联系。本地资料无需发给我，我无法远程访问或删除你设备中的数据。</p>
+<h2>七、未成年人保护</h2>
+<p>本服务不专门面向儿童。未成年人请在监护人指导下使用。不满十四周岁的用户请让监护人先阅读本指引并同意，避免提供个人信息。如监护人发现孩子误发了个人信息，可联系我处理。</p>
+<h2>八、联系与变更</h2>
+<p>如有问题、建议、投诉或权利请求，请联系开发者志鸿，邮箱为 <a href="mailto:ettiancoder@gmail.com">ettiancoder@gmail.com</a>。若本指引发生重要变化，我会更新日期并按适用要求告知，在需要时重新征得同意。</p>
+<p class="contact">联系志鸿　<a href="mailto:ettiancoder@gmail.com">ettiancoder@gmail.com</a></p>
+</main>
+<footer><span>金铲铲助手 · 志鸿</span><a href="#top">返回顶部 ↑</a></footer>
+</body>
+</html>
