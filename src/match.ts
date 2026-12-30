@@ -1,6 +1,7 @@
 import { Column, Row, Space, Text, ForEach } from 'rapp'
 import { session as s, phaseText, phases } from './session.ts'
 import { citation } from './catalog.ts'
+import { available, options, loadoutLabels, type Loadout } from './data/options.ts'
 import { change } from './search.ts'
 import { button, card, full, gold, grid, icon, ink, line, mint, muted, panel, ratio, rule, sea, section, soft, text, warm, white } from './palette.ts'
 import type { Guide } from './model.ts'
@@ -35,8 +36,33 @@ function cast(title:string,on:boolean,click:()=>void) {
   return button(title,click,ratio(.235),on?sea:panel,on?mint:soft,42,15)
 }
 
+function items(g:Guide,type:Loadout) {
+  const groups=available(g.id)
+  return Column({},[
+    Row({align:'center',justify:'between'},[
+      line(type==='gear'?'核心装备':type==='relic'?'神器备选':'转职备选',18,white,ratio(.34)),
+      groups.length>1?Row({align:'center',justify:'end'},[
+        ForEach(groups,section=>button(loadoutLabels[section],()=>s.show(section),ratio(.313),
+          section===type?warm:ink,section===type?gold:muted,39,14),v=>v),
+      ]).style({width:ratio(.66)}):line('按携带者分配',13,muted,ratio(.60),'end'),
+    ]).style({width:full,height:39}),
+    Space(6),
+    type!=='gear'?Column({},[
+      ForEach(options[g.id]?.[type]??[],([hero,choices])=>Row({align:'center'},[
+        line(hero,15,mint,ratio(.21)),
+        text(choices.split(' ').join('  ·  '),15,soft,ratio(.79)),
+      ]).style({width:full,padding:{top:8,bottom:8}}),(_,i)=>i),
+      Space(4),text(type==='relic'?'有其中一件即可考虑，按来装调整。':'转职可能改变上场名单，按羁绊替换。',13,muted),
+    ]).style({width:full}):
+      g.gear.length?Column({},[
+        ForEach(g.gear,(_,i)=>equipment(g,i),([name])=>name),
+      ]).style({width:full}):text('还没有装备，编辑阵容即可添加。',14,muted),
+  ]).style({width:full})
+}
+
 export function match(small:boolean,edit:()=>void,openCodes:()=>void) {
   const g=s.current
+  const mode=s.page==='emblem'||s.page==='relic'?s.page:'gear'
   const starred=s.favorites.includes(g.id)
   return Column({},[
     Row({justify:'between',align:'center'},[
@@ -66,16 +92,12 @@ export function match(small:boolean,edit:()=>void,openCodes:()=>void) {
     Space(10),
     Row({justify:'between'},[
       cast('站位',s.page==='board',()=>s.show('board')),
-      cast('装备',s.page==='gear',()=>s.show('gear')),
+      cast('装备',s.page===mode,()=>s.show('gear')),
       cast('运营',s.page==='plan',()=>s.show('plan')),
       cast('转阵',false,()=>s.browse('转阵')),
     ]).style({width:full}),
     Space(18),
-    section('核心装备',g.gear.length?'按携带者分配':''),
-    Space(7),
-    g.gear.length?Column({},[
-      ForEach(g.gear,(_,i)=>equipment(g,i),([name])=>name),
-    ]).style({width:full}):text('还没有装备，编辑阵容即可添加。',14,muted),
+    items(g,mode),
     Space(18),section('运营思路','点段落投到眼镜'),
     Column({},[
       ForEach(phases,(_,i)=>stage(i),v=>v),

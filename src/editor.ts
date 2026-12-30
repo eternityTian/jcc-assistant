@@ -2,7 +2,7 @@ import { Column, ForEach, Row, Space, state, textFieldController, type UI } from
 import { session as s, phases } from './session.ts'
 import { roster, shortName } from './search.ts'
 import { DraftBoard, parseGear } from './draft.ts'
-import { validate, type Custom } from './personal.ts'
+import { validate, type Custom, type Draft } from './personal.ts'
 import { button, card, danger, full, gold, grid, headerChip, ink, input, line, mint, muted, panel, ratio, sea, soft, text, white } from './palette.ts'
 
 export class BuildEditor {
@@ -18,28 +18,57 @@ export class BuildEditor {
   private readonly refresh=state([0])
   private readonly chooser=state([0])
   private readonly frame=state([0])
-  private readonly completed:()=>void
+  private readonly completed:(changed:boolean)=>void
   private readonly top:()=>void
   private readonly initial:string
   private entry=textFieldController()
   private serial=0
   private page=0
   private tab=0
+  private phase=0
   private small=false
   private guard=''
   private entries:string[]
+  private readonly disposers:(()=>void)[]=[]
+  private restored=false
 
-  constructor(g:Custom,completed:()=>void,top:()=>void) {
+  constructor(g:Custom,completed:(changed:boolean)=>void,top:()=>void,draft?:Draft) {
     this.base=g
     this.layout=new DraftBoard(g)
     this.title.set(g.name)
     this.traits.set(g.traits)
     g.gear.forEach(([hero,items],i)=>this.gear[i].set(hero+' '+items))
-    ;[g.when,...g.stages,g.tip].forEach((v,i)=>this.notes[i].set(v))
+    const sections=[g.when,...g.stages,g.tip]
+    sections.forEach((v,i)=>this.notes[i].set(v))
     this.completed=completed
     this.top=top
     this.entries=[...new Set([...s.all.slice(0,12).flatMap(x=>x.gear.map(p=>p[0])),...roster])]
     this.initial=this.signature()
+    if (draft) {
+      this.restored=true
+      this.title.set(draft.title)
+      this.traits.set(draft.traits)
+      this.unit.set(draft.unit)
+      this.layout.board=draft.board.map(([n,h])=>[n,h])
+      draft.gear.forEach((v,i)=>this.gear[i].set(v))
+      draft.notes.forEach((v,i)=>this.notes[i].set(v))
+      this.tab=draft.tab
+      this.phase=draft.phase
+    }
+    for (const field of [this.title,this.traits,this.unit,...this.gear,...this.notes]) {
+      this.disposers.push(field.subscribe(()=>this.stash()))
+    }
+  }
+  dispose() {
+    for (const off of this.disposers.splice(0)) off()
+  }
+  private stash() {
+    if (this.initial===this.signature() && !this.restored) return s.stash()
+    s.stash({
+      id:this.base.id,gameCode:this.base.gameCode,title:this.title.get(),traits:this.traits.get(),
+      board:this.layout.board,gear:this.gear.map(v=>v.get()),notes:this.notes.map(v=>v.get()),
+      unit:this.unit.get(),tab:this.tab,phase:this.phase,
+    })
   }
   private signature() {
     return JSON.stringify([this.title.get(),this.layout.board,this.gear.map(v=>v.get()),this.traits.get(),this.notes.map(v=>v.get()),this.unit.get()])
@@ -50,8 +79,8 @@ export class BuildEditor {
   }
   back() {
     if (this.guard) { this.guard=''; this.update() }
-    else if (this.initial!==this.signature()) { this.guard='cancel'; this.update() }
-    else this.completed()
+    else if (this.restored || this.initial!==this.signature()) { this.guard='cancel'; this.update() }
+    else this.completed(false)
   }
   private go(i:number) { this.tab=i; this.alert.set(''); this.update() }
   private save() {
@@ -72,8 +101,8 @@ export class BuildEditor {
         when:notes[0],stages:[notes[1],notes[2],notes[3]],tip:notes[4],
       }
       validate(g)
-      s.save(g)
-      this.completed()
+      s.save(g,true)
+      this.completed(true)
     } catch(e) {
       this.alert.set(e instanceof Error?e.message:'保存失败，请检查输入')
       this.top()
@@ -83,6 +112,7 @@ export class BuildEditor {
     this.fieldError.set('')
     this.refresh.set([++this.serial])
     this.chooser.set([++this.serial])
+    this.stash()
   }
   private clearGear(unit:string) {
     if (!unit || this.layout.board.some(x=>x[1]===unit)) return
@@ -110,7 +140,7 @@ export class BuildEditor {
     return Column({},[
       grid({board:b.board,gear:[]},this.small,false,pos,i=>{b.tap(i);this.gridChange()}),Space(4),
       Row({align:'center',justify:'between'},[
-        line(hint,13,muted,ratio(hero?.66:1)),
+        line(hint,13,muted,ratio(hero ? .66 : 1)),
         hero?button('移除',()=>{ this.clearGear(b.remove());this.gridChange() },ratio(.3),panel,danger,36,14):Space(0),
       ]).style({width:full,height:38}),
     ]).style({width:full,background:card,padding:9,borderRadius:16})
@@ -145,34 +175,42 @@ export class BuildEditor {
     const add=()=>this.put(this.unit.get())
     return Column({},[
       input(this.title,'阵容名，最多 10 字',10),Space(12),
-      ForEach(this.refresh,()=>this.board(),v=>v),
-      Space(12),
       Row({justify:'between',align:'center'},[
-        input(this.unit,'可用空格批量输入英雄简称',80,1,this.entry,add,ratio(.76)),
+        input(this.unit,'输入英雄名，多个用空格分开',80,1,this.entry,add,ratio(.76)),
         button('放置',add,ratio(.22),sea,mint,48),
       ]).style({width:full}),
       Space(6),text(this.fieldError,14,danger),
+      ForEach(this.refresh,()=>this.board(),v=>v),
+      Space(12),
       ForEach(this.chooser,()=>this.rosterPicker(),v=>v),
     ]).style({width:full})
   }
   private equipment() {
     return Column({},[
-      text('核心羁绊',17),Space(8),input(this.traits,'如 6护卫 2古典乐',16),Space(20),
-      text('装备与主力',17),Space(6),
-      text('每行先写英雄名，再用空格分隔装备。第一行英雄会在眼镜上高亮。',14,muted),Space(12),
+      input(this.traits,'核心羁绊   如 6护卫 2古典乐',16),Space(16),
+      text('英雄名和装备以空格分隔，首行为主力。',14,muted),Space(8),
       input(this.gear[0],'狗头 泰坦 饮血 泰坦',24),Space(10),
       input(this.gear[1],'第二名英雄与装备',24),Space(10),
       input(this.gear[2],'第三名英雄与装备',24),Space(12),
-      text('已上场   '+(this.layout.board.map(t=>t[1]).join('  ')||'暂无英雄'),14,mint),
+      text('已上场   '+(this.layout.board.map(t=>t[1]).join('  ')||'暂无英雄'),14,mint),Space(12),
+      text('可只填一行，最多三人。英雄名之后的装备限 15 字。',14,muted),
     ]).style({width:full})
   }
   private strategy() {
+    const i=this.phase
+    const hint=['什么情况下玩','开局留牌与升级','何时搜牌和追星','高费替换与变阵','对位和其他提醒'][i]
     return Column({},[
-      text('以下选填，每段至多 38 字，方便在眼镜上一屏看完。',14,muted),Space(14),
-      ForEach(phases,(name,i)=>Column({},[
-        line(name,16,white),Space(8),input(this.notes[i],['什么情况下玩','开局留牌与升级','何时搜牌和追星','高费替换与变阵','对位和其他提醒'][i],38,2),
-        Space(14),
-      ]).style({width:full}),v=>v),
+      Row({justify:'between'},[
+        ForEach(['开局','前期','中期','后期','技巧'],(name,n)=>
+          button(name,()=>{ this.phase=n;this.update() },ratio(.19),i===n?sea:card,i===n?mint:soft,40,14),v=>v),
+      ]).style({width:full}),
+      Space(14),
+      Row({justify:'between',align:'center'},[
+        line(phases[i],17,white,ratio(.45)),line('选填  ·  每段最多 38 字',13,muted,ratio(.55),'end'),
+      ]).style({width:full}),
+      Space(8),input(this.notes[i],hint,38,3),Space(12),
+      button(i===4?'回到开局':'下一段  ·  '+phases[i+1],
+        ()=>{ this.phase=(i+1)%phases.length;this.update() },full,card,mint),
     ]).style({width:full})
   }
   private confirm() {
@@ -181,7 +219,11 @@ export class BuildEditor {
       text(del?'删除「'+this.base.name+'」？':'放弃这次编辑？',22),Space(12),
       text(del?'将移除本机上的这套自建阵容、收藏和关联编号。':'本次未保存的调整将丢失。',15,muted),Space(20),
       button('继续编辑',()=>this.back()),Space(12),
-      button(del?'确认删除':'放弃修改',()=>{ if (del) s.remove(this.base.id);this.completed() },full,card,danger),
+      button(del?'确认删除':'放弃修改',()=>{
+        if (del) s.remove(this.base.id)
+        else s.stash()
+        this.completed(del)
+      },full,card,danger),
     ]).style({width:full})
   }
   private content():UI {
@@ -200,6 +242,7 @@ export class BuildEditor {
         headerChip('运营',this.tab===2,()=>this.go(2),ratio(.32)),
       ]).style({width:full}),
       Space(6),text(this.alert,14,danger),Space(6),
+      this.restored?text('已恢复本机草稿，保存后更新眼镜。',14,mint):Space(0),
       this.tab===0?this.placement():this.tab===1?this.equipment():this.strategy(),
       Space(16),
       this.tab<2?button(this.tab===0?'继续填装备':'继续填运营',()=>this.go(this.tab+1),full,sea,mint):

@@ -14,7 +14,8 @@ export function text(str:Copy,size=15,color=white,width:DimensionValue=full) {
   return Text({str}).style({width,fontSize:size,textColor:color})
 }
 export function line(str:Copy,size=15,color=white,width:DimensionValue=full,align:'start'|'center'|'end'='start') {
-  return Text({str,align,gravity:'centerStart',maxLines:1}).style({width,fontSize:size,textColor:color})
+  const gravity=align==='end'?'centerEnd':align==='center'?'center':'centerStart'
+  return Text({str,align,gravity,maxLines:1}).style({width,fontSize:size,textColor:color})
 }
 export function icon(name:string,size=19) {
   return Image({res:'@'+name+'.svg',fit:'fit'}).style({width:size,height:size})

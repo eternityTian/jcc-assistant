@@ -100,9 +100,11 @@ export function decode(input: string, custom: Custom[]=[]): Decoded {
   }
   if (/TFTSet/i.test(raw)) return {kind:'invalid',message:'这是云顶码，请复制金铲铲的阵容码'}
   if (raw.includes('H4sI')) return {kind:'invalid',message:'暂不支持旧版压缩码，可手动建阵'}
-  if ((raw.match(/【阵容码】/g) ?? []).length>1) return {kind:'invalid',message:'一次只能导入一条阵容码'}
+  if ((raw.match(/[【〖]阵容码[】〗]/g) ?? []).length>1 ||
+      (raw.match(/[#＃]\s*[A-Za-z0-9+/]{40}/g) ?? []).length>1)
+    return {kind:'invalid',message:'一次只能导入一条阵容码'}
   const {code,title,id} = extract(raw)
-  if (!id) return {kind:'invalid',message:'没认出这条码，请检查是否完整复制了 S19 阵容码'}
+  if (!id || !validText(title,60)) return {kind:'invalid',message:'没认出这条码，请检查是否完整复制了 S19 阵容码'}
   const row=codes.find(x=>x[0]===code)
   const guide=row && guides.find(g=>g.id===row[1])
   if (row && guide) return {kind:'known',guide,title:row[2],local:false}
@@ -111,11 +113,39 @@ export function decode(input: string, custom: Custom[]=[]): Decoded {
   return {kind:'unknown', title:title.split(/[-·]/).pop()?.slice(0,10) || '', gameCode:title ? '【阵容码】#'+title+'#'+code : code}
 }
 
+// This holds incomplete text, separate from a playable build. In particular
+// restoring an interrupted edit must never change the glasses' selected board.
+export interface Draft {
+  id:number
+  title:string
+  board:Guide['board']
+  gear:string[]
+  traits:string
+  unit:string
+  notes:string[]
+  gameCode?:string
+  tab:number
+  phase:number
+}
+function recovered(d:Draft):Draft|undefined {
+  if (!d || !Number.isSafeInteger(d.id) || d.id>0 ||
+    !validText(d.title,10) || !validText(d.traits,16) || !validText(d.unit,80) ||
+    !Array.isArray(d.gear) || d.gear.length!==3 || d.gear.some(v=>!validText(v,24)) ||
+    !Array.isArray(d.notes) || d.notes.length!==5 ||
+      d.notes.some(v=>typeof v!=='string'||!validText(v.replace(/[\r\n]/g,' '),38)) ||
+    ![0,1,2].includes(d.tab) || ![0,1,2,3,4].includes(d.phase) || !Array.isArray(d.board)) return
+  if (d.gameCode && (!validText(d.gameCode,140)||!extract(d.gameCode).id)) return
+  try {
+    if (d.board.length) validate({...guides[0],board:d.board,gear:[]})
+    return d
+  } catch { return }
+}
 export interface Profile {
   active: number
   favorites: number[]
   history: number[]
   custom: Custom[]
+  draft?: Draft
 }
 export function readProfile(raw: string | null): Profile {
   const clean: Profile = {active:guides[0].id, favorites:[], history:[], custom:[]}
@@ -133,8 +163,10 @@ export function readProfile(raw: string | null): Profile {
     } catch { /* An incompatible entry must not hide unrelated valid builds. */ }
   }
   if (ids.has(obj.active)) clean.active=obj.active
+  const draft=recovered(obj.draft)
+  if (draft && (!draft.id || ids.has(draft.id))) clean.draft=draft
   for (const key of ['favorites','history'] as const) {
-    if (Array.isArray(obj[key])) clean[key]=[...new Set<number>(obj[key])].filter(id=>ids.has(id))
+    if (Array.isArray(obj[key])) clean[key]=[...new Set<number>(obj[key])].filter(id=>ids.has(id)).slice(0,key==='history'?10:ids.size)
   }
   return clean
 }

@@ -28,6 +28,18 @@ export class CodeDesk {
     this.feedback.set('')
     this.preview.set([])
   }
+  reopen() {
+    this.copyState.set('')
+    if (this.result) {
+      this.result=decode(this.draft.get(),s.custom)
+      this.preview.set([++this.revision])
+    }
+  }
+  clear() {
+    this.reset()
+    this.draft.set('')
+    this.copyState.set('')
+  }
   private read() {
     void this.controller.blur().catch(()=>{})
     this.feedback.set('')
@@ -66,7 +78,8 @@ export class CodeDesk {
     if (!r) return Space(0)
     if (r.kind==='invalid') return text(r.message,15,danger)
     if (r.kind==='unknown') {
-      const candidates=r.title?search(r.title,s.all).slice(0,2):[]
+      const candidates=r.title?search(r.title,s.all).filter((m,_,matches)=>
+        !matches[0].named || m.named).slice(0,2):[]
       return Column({},[
         line(r.title || '未知编号',19,gold),Space(8),
         text('本地没有收录这个编号。可以手动填写，或选一套相似阵容再校对。保存后这个码会关联到你的版本。',15,soft),
@@ -104,7 +117,7 @@ export class CodeDesk {
         .onEvent('textChange',()=>{ if (this.result) this.reset() }),
       Space(12),
       Row({justify:'between'},[
-        button('清空',()=>{this.reset();this.draft.set('')},ratio(.20),card,muted),
+        button('清空',()=>this.clear(),ratio(.20),card,muted),
         button('从剪贴板导入',()=>void this.paste(),ratio(.46),sea,mint),
         button('解析',()=>this.read(),ratio(.30),gold,ink),
       ]).style({width:full}),

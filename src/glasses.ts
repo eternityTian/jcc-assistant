@@ -2,6 +2,7 @@ import { Column, Row, Space, Text, UIScene, ForEach, state, type UI } from 'rapp
 import { boardCell, phases, phaseText, session as s } from './session.ts'
 import { change } from './search.ts'
 import { brief, fit, itemRows, wrapPlan } from './fit.ts'
+import { available, options, loadoutLabels, type Loadout } from './data/options.ts'
 import type { Guide } from './model.ts'
 
 // The iO canvas is 540 x 220. Contrast and inverted cells distinguish the carry
@@ -52,23 +53,23 @@ function board(g:Guide) {
     rank(g,0,s.mirror),rank(g,1,s.mirror),rank(g,2,s.mirror),rank(g,3,s.mirror),
   ]).style({width:W,height:164})
 }
-function loadout(g:Guide,i:number) {
-  const pair=g.gear[i]
+function loadout(g:Guide,i:number,type:Loadout) {
+  const pair=type==='gear'?g.gear[i]:options[g.id]?.[type][i]
   const items=(pair?.[1]??'').split(/\s+/)
-  const columns=items.length<=3 && items.every(v=>v.length<=5)
+  const columns=type==='gear' && items.length<=3 && items.every(v=>v.length<=5)
   return Row({align:'center'},[
     Text({str:pair?.[0]??'',gravity:'center',maxLines:1})
       .style({width:92,height:33,fontSize:23,textColor:i===0?black:green,background:pair?(i===0?green:low):black,borderRadius:6}),
     Space(28),
     columns?Row({align:'center'},[
       ForEach(items,item=>label(item,130,41,24),(_,n)=>n),
-    ]).style({width:390,height:41}):label(items.join(' '),390,41,22),
+    ]).style({width:390,height:41}):label(items.join(' '),390,41,fit(items.join(' '),390,22)),
   ]).style({width:W,height:42})
 }
-function equip(g:Guide) {
+function equip(g:Guide,type:Loadout) {
   return Column({},[
-    heading(g.name,'核心装备'),
-    g.gear.length ? Column({},[loadout(g,0),loadout(g,1),loadout(g,2)]) :
+    heading(g.name,type==='gear'?'核心装备':type==='relic'?'神器备选':'转职备选'),
+    (type!=='gear'||g.gear.length>0) ? Column({},[loadout(g,0,type),loadout(g,1,type),loadout(g,2,type)]) :
       label('未记录装备，可在手机上补充',W,100,23),
   ]).style({width:W,height:164})
 }
@@ -164,7 +165,12 @@ function actions():Action[] {
   if (s.page==='compare') return [home,['候选',()=>s.show('list')],['上一套',()=>s.turn(-1)],
     ['下一套',()=>s.turn(1)],['选用',()=>{if (s.preview) s.pick(s.preview)}],mic]
   if (s.page==='plan') return [home,['上段',()=>s.turn(-1)],['下段',()=>s.turn(1)],gear,pivot,mic]
-  if (s.page==='gear') return [choose,home,guide,pivot,fav,mic]
+  if (s.page==='gear'||s.page==='relic'||s.page==='emblem') {
+    const modes=available(s.current.id)
+    const next=modes[(modes.indexOf(s.page)+1)%modes.length]
+    const cycle:Action=[loadoutLabels[next],()=>s.show(next)]
+    return [modes.length>1?cycle:choose,home,guide,pivot,fav,mic]
+  }
   return [choose,gear,guide,pivot,[s.mirror?'还原':'镜像',()=>s.toggleMirror()],mic]
 }
 export class GlassesScene extends UIScene {
@@ -181,7 +187,7 @@ export class GlassesScene extends UIScene {
   }
   private content():UI {
     if (s.voice) return speech()
-    if (s.page==='gear') return equip(s.current)
+    if (s.page==='gear'||s.page==='relic'||s.page==='emblem') return equip(s.current,s.page)
     if (s.page==='plan') return plan(s.current)
     if (s.page==='list') return list()
     if (s.page==='compare' && s.preview) return compare(s.current,s.preview)

@@ -4,7 +4,8 @@ import { guides } from '../src/catalog.ts'
 
 // Index the local, user-supplied archive without shipping article text, images or URLs.
 // Updates require a manual cross-check of differing compositions that share a title.
-const root = process.argv[2] || '../../jcc-strategy-lab'
+const args=process.argv.slice(2)
+const root = args.find(arg=>arg!=='--check') || '../../jcc-strategy-lab'
 const overrides = new Map([
   ['爵士95',752],['合奏2.0',754],['古典烬',746],['海之歌（需转）',38609],['赌kdakda',38614],
   ['德佛',38616],['国风',39413],['运营真伤亚索',760],['璐璐月男',761],['编舞永恩',762],
@@ -36,5 +37,11 @@ const rows = [...mapped.entries()].sort(([a],[b]) => {
   return tb.localeCompare(ta) || a.localeCompare(b)
 }).map(([code,{id,title}])=> '  '+JSON.stringify([code,id,title])+',')
 if (!rows.length) throw Error('未读取到阵容码')
-writeFileSync('src/data/codes.ts','// 林小北 S19 金铲铲分享码。由 tools/index-codes.mjs 生成，相同玩法展示整理后的攻略。\nexport const codes: [string, number, string][] = [\n'+ rows.join('\n')+'\n]\n')
-console.log('已索引 '+mapped.size+' 个不同阵容码')
+const content='// 林小北 S19 金铲铲分享码。由 tools/index-codes.mjs 生成，相同玩法展示整理后的攻略。\nexport const codes: [string, number, string][] = [\n'+ rows.join('\n')+'\n]\n'
+if(args.includes('--check')) {
+  if(content!==readFileSync('src/data/codes.ts','utf8')) throw Error('资料与本地索引不同，请逐条核对后重新生成')
+  console.log('已核对 '+mapped.size+' 个不同阵容码')
+} else {
+  writeFileSync('src/data/codes.ts',content)
+  console.log('已索引 '+mapped.size+' 个不同阵容码')
+}

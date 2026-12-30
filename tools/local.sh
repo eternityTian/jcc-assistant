@@ -9,7 +9,11 @@ port=5562
 export ANDROID_SERIAL="emulator-$port"
 data="$HOME/Library/Android/RayNeoDev"
 
-if [[ "$1" == phone ]]; then
+if [[ "$1" == phone-voice ]]; then
+  # Synthetic input only. The endpoint is local and requires a fresh AVD token.
+  exec emulator -avd "$avd" -port "$port" -no-boot-anim -no-audio -no-snapshot -no-metrics \
+    -grpc 18558 -grpc-use-token
+elif [[ "$1" == phone ]]; then
   exec emulator -avd "$avd" -port "$port" -no-boot-anim -no-audio -no-snapshot -no-metrics
 fi
 
